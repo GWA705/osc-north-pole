@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0a0f30">
+<title>North Pole Voice Booth</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;800;900&display=swap">
+<style>
+:root{--night:#070b22;--ink:#eef2ff;--muted:#a9b2d8;--aurora:#3ef0a8;--gold:#ffcc4d;--red:#e8303f;--pine:#1f9d55;--line:rgba(255,255,255,.15);color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:linear-gradient(#141c52,#0a0f30) fixed;color:var(--ink);font:800 17px/1.4 Nunito,system-ui,sans-serif;overflow-x:hidden}
+main{max-width:560px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(120px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:16px}
+small{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--aurora);font-weight:900}
+h1{margin:0;font:400 clamp(30px,8vw,40px)/1.05 "Lilita One",sans-serif}h1 span{color:var(--gold)}
+h2{margin:0;font:400 22px "Lilita One",sans-serif;color:var(--gold)}
+p{margin:0;color:var(--muted)}
+.card{background:rgba(255,255,255,.07);border:2px solid var(--line);border-radius:20px;padding:16px}
+ol.how{margin:8px 0 0;padding-left:22px;color:var(--muted);display:grid;gap:6px}ol.how b{color:var(--ink)}
+.btn{all:unset;box-sizing:border-box;display:block;width:100%;padding:16px 18px;border-radius:18px;background:var(--gold);color:#241800;font:400 22px "Lilita One",sans-serif;text-align:center;cursor:pointer;box-shadow:0 6px 0 #b8861a}
+.btn:active{transform:translateY(4px);box-shadow:0 2px 0 #b8861a}
+.btn.ghost{background:rgba(255,255,255,.1);color:var(--ink);box-shadow:inset 0 0 0 2px var(--line)}
+.btn[disabled]{opacity:.45;pointer-events:none}
+button:focus-visible,.btn:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.prog{display:flex;align-items:center;gap:10px}
+.bar{flex:1;height:12px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--pine),var(--aurora));border-radius:99px;transition:width .3s}
+.prompt{background:#fdf6e3;color:#1b1630;border-radius:22px;padding:18px 18px 20px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.prompt .id{display:flex;justify-content:space-between;align-items:center;font:900 14px Nunito,sans-serif;color:#7a6a45;letter-spacing:.08em}
+.prompt .note{margin:8px 0 0;font:italic 800 16px Nunito,sans-serif;color:#9a3b2a}
+.prompt .txt{margin:8px 0 0;font:800 clamp(22px,6.2vw,28px)/1.3 Nunito,sans-serif;color:#1b1630}
+.prompt .blank{margin-top:10px;background:#ffe9a8;border-radius:12px;padding:8px 12px;font:800 14px Nunito,sans-serif;color:#5a4300}
+.tag{font:900 12px Nunito,sans-serif;border-radius:99px;padding:3px 10px;background:#e6dcc0;color:#5d5030}.tag.done{background:#c9f2dc;color:#0d5a33}
+.deck{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:12px}
+.rec{all:unset;box-sizing:border-box;width:96px;height:96px;border-radius:50%;background:var(--red);box-shadow:0 0 0 6px rgba(232,48,63,.25),0 6px 0 #a3202d;display:grid;place-items:center;cursor:pointer;justify-self:center;grid-column:2}
+.rec i{width:34px;height:34px;border-radius:50%;background:#fff}
+.rec.on{animation:pulse 1.2s infinite}.rec.on i{border-radius:8px;width:30px;height:30px}
+@keyframes pulse{50%{box-shadow:0 0 0 16px rgba(232,48,63,.12),0 6px 0 #a3202d}}
+.nav{all:unset;width:54px;height:54px;border-radius:50%;background:rgba(255,255,255,.1);display:grid;place-items:center;font:400 26px "Lilita One",sans-serif;cursor:pointer}
+.nav[disabled]{opacity:.3;pointer-events:none}
+.meter{display:flex;gap:4px;height:28px;align-items:flex-end;justify-content:center}
+.meter b{width:8px;border-radius:3px;background:rgba(255,255,255,.15);height:20%}.meter b.on{background:var(--aurora)}
+.status{text-align:center;min-height:24px;font-weight:900}
+.takes{display:flex;gap:10px}
+.takes .btn{font-size:18px;padding:12px}
+.list{display:grid;gap:6px}
+.row{all:unset;box-sizing:border-box;display:grid;grid-template-columns:48px 1fr 26px;gap:8px;align-items:center;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.06);cursor:pointer;font:800 15px/1.3 Nunito,sans-serif;color:var(--muted)}
+.row b{color:var(--ink);font:400 17px "Lilita One",sans-serif}.row.cur{box-shadow:inset 0 0 0 2px var(--gold)}.row .ck{color:var(--aurora);font-size:18px;text-align:right}
+.row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dock{position:fixed;left:0;right:0;bottom:0;padding:12px max(16px,env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:rgba(7,11,34,.92);backdrop-filter:blur(8px);border-top:1px solid var(--line)}
+.dock .btn{max-width:528px;margin:0 auto}
+.warn{background:#5a1422;color:#fff;border-radius:14px;padding:12px 14px;font-weight:900}
+.okmsg{background:#123f2a;color:#d9ffe9;border-radius:14px;padding:12px 14px;font-weight:900}
+@media (prefers-reduced-motion:reduce){.rec.on{animation:none}}
+</style>
+</head><body>
+<main id="app"></main>
+<div class="dock" id="dock" hidden><button type="button" class="btn" id="send">Send my recordings to Sean</button></div>
+<script>
+/*__REC__*/
+'use strict';
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const IDS = Object.keys(REC.lines);
+const hasBlank = id => /\[[^\]]+\]/.test(REC.lines[id].text);
+const NEED = IDS.filter(id => !hasBlank(id));
+
+/* ---------- takes live in IndexedDB on this phone, so closing the page loses nothing ---------- */
+const DBN = 'osc-voice-booth', ST = 'takes';
+let dbp = null;
+function db(){ if (!dbp) dbp = new Promise((ok, no) => { try { const r = indexedDB.open(DBN, 1); r.onupgradeneeded = () => r.result.createObjectStore(ST); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); } catch (e) { no(e); } }); return dbp; }
+async function idb(mode, fn){ const d = await db(); return new Promise((ok, no) => { const tx = d.transaction(ST, mode); const r = fn(tx.objectStore(ST)); tx.oncomplete = () => ok(r && r.result); tx.onerror = () => no(tx.error); }); }
+const keyOf = id => REC.group + ':' + id;
+const MEM = {}; // fallback when IndexedDB is unavailable (private mode)
+let persist = true;
+async function putTake(id, blob){ MEM[id] = blob; if (!persist) return; try { await idb('readwrite', s => s.put(blob, keyOf(id))); } catch (e) { persist = false; } }
+async function delTake(id){ delete MEM[id]; if (!persist) return; try { await idb('readwrite', s => s.delete(keyOf(id))); } catch (e) {} }
+async function loadTakes(){ try { for (const id of IDS) { const b = await idb('readonly', s => s.get(keyOf(id))); if (b) MEM[id] = b; } } catch (e) { persist = false; } }
+
+/* ---------- recording ---------- */
+let stream = null, rec = null, chunks = [], an = null, raf = 0, cur = 0, state = 'idle', msg = '', player = null, recStart = 0;
+const pickType = () => { if (!window.MediaRecorder) return ''; for (const t of ['audio/mp4', 'audio/mp4;codecs=mp4a.40.2', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus']) { try { if (MediaRecorder.isTypeSupported(t)) return t; } catch (e) {} } return ''; };
+const extOf = t => /mp4|aac|m4a/i.test(t) ? 'm4a' : /ogg/i.test(t) ? 'ogg' : /wav/i.test(t) ? 'wav' : 'webm';
+async function micOn(){
+  if (stream) return true;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true } }); }
+  catch (e) { msg = e && e.name === 'NotAllowedError' ? 'The microphone is blocked. Allow it for this page in your browser settings, then reload.' : 'No microphone found on this device.'; render(); return false; }
+  try { const AC = window.AudioContext || window.webkitAudioContext; const ac = new AC(); const src = ac.createMediaStreamSource(stream); an = ac.createAnalyser(); an.fftSize = 512; src.connect(an); if (ac.state === 'suspended') ac.resume(); } catch (e) { an = null; }
+  return true;
+}
+function meterLoop(){
+  cancelAnimationFrame(raf); const bars = document.querySelectorAll('.meter b'); if (!an || !bars.length) return;
+  const buf = new Uint8Array(an.fftSize);
+  const tick = () => { an.getByteTimeDomainData(buf); let s = 0; for (const v of buf) { const x = (v - 128) / 128; s += x * x; } const lvl = Math.min(1, Math.sqrt(s / buf.length) * 5);
+    bars.forEach((b, i) => { const on = i < Math.round(lvl * bars.length); b.classList.toggle('on', on); b.style.height = (20 + (on ? 80 * (i + 1) / bars.length : 0)) + '%'; });
+    const t = $('tmr'); if (t && state === 'rec') t.textContent = ((Date.now() - recStart) / 1000).toFixed(0) + 's';
+    raf = requestAnimationFrame(tick); };
+  tick();
+}
+async function startRec(){
+  if (!(await micOn())) return;
+  stopPlay(); chunks = []; const type = pickType();
+  try { rec = type ? new MediaRecorder(stream, { mimeType: type }) : new MediaRecorder(stream); } catch (e) { rec = new MediaRecorder(stream); }
+  rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  rec.onstop = async () => { const t = rec.mimeType || type || 'audio/webm'; const blob = new Blob(chunks, { type: t.split(';')[0] });
+    if (blob.size < 2000) { state = 'idle'; msg = 'That was too short. Tap the red button, say the line, then tap it again.'; render(); return; }
+    await putTake(IDS[cur], blob); state = 'review'; msg = ''; render(); playTake(); };
+  rec.start(); recStart = Date.now(); state = 'rec'; msg = ''; render(); meterLoop();
+}
+function stopRec(){ if (rec && rec.state !== 'inactive') rec.stop(); cancelAnimationFrame(raf); }
+function stopPlay(){ if (player) { player.pause(); URL.revokeObjectURL(player.src); player = null; } }
+function playTake(){ stopPlay(); const b = MEM[IDS[cur]]; if (!b) return; player = new Audio(URL.createObjectURL(b)); player.play().catch(() => {}); }
+
+/* ---------- zip (stored, no compression: audio is already compressed) ---------- */
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = u => { let c = 0xFFFFFFFF; for (let i = 0; i < u.length; i++) c = CRC[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+async function makeZip(files){
+  const parts = [], central = []; let off = 0; const enc = new TextEncoder();
+  const d = new Date(), dt = ((d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)) & 0xFFFF, dd = (((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate()) & 0xFFFF;
+  for (const f of files) {
+    const data = new Uint8Array(await f.blob.arrayBuffer()), name = enc.encode(f.name), crc = crc32(data);
+    const h = new DataView(new ArrayBuffer(30)); h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true); h.setUint16(10, dt, true); h.setUint16(12, dd, true); h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, name.length, true); h.setUint16(28, 0, true);
+    parts.push(h.buffer, name, data);
+    const c = new DataView(new ArrayBuffer(46)); c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true); c.setUint16(12, dt, true); c.setUint16(14, dd, true); c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, name.length, true); c.setUint32(42, off, true);
+    central.push(c.buffer, name); off += 30 + name.length + data.length;
+  }
+  const csize = central.reduce((s, b) => s + (b.byteLength || b.length), 0);
+  const e = new DataView(new ArrayBuffer(22)); e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, csize, true); e.setUint32(16, off, true);
+  return new Blob([...parts, ...central, e.buffer], { type: 'application/zip' });
+}
+const fileName = id => `${id}-${REC.who.replace(/[^A-Za-z]/g, '') || 'voice'}.${extOf(MEM[id].type)}`;
+async function sendAll(){
+  const ids = IDS.filter(id => MEM[id]); if (!ids.length) return;
+  const btn = $('send'); btn.disabled = true; btn.textContent = 'Packing…';
+  try {
+    const zip = await makeZip(ids.map(id => ({ name: fileName(id), blob: MEM[id] })));
+    const name = `${REC.file}-voices-${ids.length}-lines.zip`, file = new File([zip], name, { type: 'application/zip' });
+    let shared = false;
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: name, text: `${REC.title}: ${ids.length} lines for Sean` }); shared = true; } catch (e) { if (e && e.name === 'AbortError') { msg = ''; } } }
+    if (!shared) { const a = document.createElement('a'); a.href = URL.createObjectURL(zip); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+      msg = `Saved “${name}”. Text or email that file to Sean.`; }
+    else msg = 'Sent! Thank you. Sean will drop it straight into the show.';
+  } catch (e) { msg = 'That did not pack. Please try again.'; }
+  btn.disabled = false; render();
+}
+
+/* ---------- screens ---------- */
+let started = false;
+function doneCount(){ return NEED.filter(id => MEM[id]).length; }
+function render(){
+  const app = $('app'), id = IDS[cur], L = REC.lines[id], have = !!MEM[id], n = doneCount();
+  $('dock').hidden = !started || !IDS.some(i => MEM[i]);
+  $('send').textContent = n >= NEED.length ? 'All done! Send my recordings to Sean' : `Send what I have so far (${IDS.filter(i => MEM[i]).length})`;
+  if (!started) {
+    app.innerHTML = `<small>North Pole Voice Booth</small><h1>${esc(REC.title)}</h1><p>${esc(REC.intro)}</p>
+    <div class="card"><h2>How it works</h2><ol class="how">
+      <li><b>Find a quiet room.</b> A closet full of clothes is perfect. TV, fans and dishwasher off.</li>
+      <li><b>Put the phone on a table</b>, a hand's width from your mouth. Hands make rustling noises.</li>
+      <li><b>Tap the red button, say the line, tap it again.</b> It plays back so you can hear it.</li>
+      <li><b>Over the top is perfect.</b> Smile while you talk. This is for kids.</li>
+      <li>Lines in <i>(red italics)</i> tell you how to say it. Don't read them out.</li>
+      <li>Everything saves on this phone as you go. Stop any time and come back to this same link.</li>
+      <li>When you're done, tap <b>Send my recordings to Sean</b> and text or email him the file.</li>
+    </ol></div>
+    <p>${NEED.length} lines${IDS.length > NEED.length ? ` (plus ${IDS.length - NEED.length} with a blank Sean fills in later)` : ''}. About ${Math.max(5, Math.round(IDS.length * 0.35))} minutes.${REC.due ? ` Please send by <b style="color:var(--gold)">${esc(REC.due)}</b>.` : ''}</p>
+    ${msg ? `<div class="warn" role="alert">${esc(msg)}</div>` : ''}
+    ${!window.MediaRecorder || !navigator.mediaDevices ? `<div class="warn">This browser can't record. On iPhone use Safari; on Android use Chrome. Or use your Voice Memos app and name each recording with its line number, like “${esc(IDS[0])}”.</div>` : `<button type="button" class="btn" id="go">${n ? `Keep going (${n} of ${NEED.length} done)` : 'Turn on the microphone'}</button>`}`;
+    return;
+  }
+  const pct = Math.round(100 * n / NEED.length);
+  app.innerHTML = `<div class="prog"><small style="white-space:nowrap">${n} of ${NEED.length}</small><div class="bar" aria-hidden="true"><i style="width:${pct}%"></i></div></div>
+  <div class="prompt" aria-live="polite"><div class="id"><span>LINE ${esc(id)} · ${cur + 1} of ${IDS.length}</span><span class="tag${have ? ' done' : ''}">${have ? '✓ recorded' : 'to do'}</span></div>
+    ${L.note ? `<p class="note">(${esc(L.note)})</p>` : ''}<p class="txt">${esc(L.text)}</p>
+    ${hasBlank(id) ? `<div class="blank">This line has a blank in [brackets]. Skip it for now: Sean will send you the missing words.</div>` : ''}</div>
+  <div class="meter" aria-hidden="true">${'<b></b>'.repeat(16)}</div>
+  <div class="deck"><button type="button" class="nav" id="prev" aria-label="Previous line"${cur ? '' : ' disabled'}>‹</button>
+    <button type="button" class="rec${state === 'rec' ? ' on' : ''}" id="rec" aria-label="${state === 'rec' ? 'Stop recording' : 'Record this line'}"><i></i></button>
+    <button type="button" class="nav" id="next" aria-label="Next line"${cur < IDS.length - 1 ? '' : ' disabled'}>›</button></div>
+  <div class="status" role="status">${state === 'rec' ? `<span style="color:#ff8a94">● Recording… <span id="tmr">0s</span> · tap to stop</span>` : have ? 'Happy with it? Tap Next. Not quite? Record it again.' : 'Tap the red button and say the line.'}</div>
+  ${have && state !== 'rec' ? `<div class="takes"><button type="button" class="btn ghost" id="play">▶ Play</button><button type="button" class="btn ghost" id="del">Delete</button><button type="button" class="btn" id="keep">Next ›</button></div>` : ''}
+  ${msg ? `<div class="${/Sent|Saved/.test(msg) ? 'okmsg' : 'warn'}" role="alert">${esc(msg)}</div>` : ''}
+  <h2 style="margin-top:8px">All lines</h2>
+  <div class="list">${IDS.map((k, i) => `<button type="button" class="row${i === cur ? ' cur' : ''}" data-i="${i}"><b>${esc(k)}</b><span>${esc(REC.lines[k].text)}</span><span class="ck">${MEM[k] ? '✓' : hasBlank(k) ? '·' : ''}</span></button>`).join('')}</div>`;
+  if (state === 'rec') meterLoop();
+}
+function move(to){ if (state === 'rec') return; stopPlay(); cur = Math.max(0, Math.min(IDS.length - 1, to)); state = MEM[IDS[cur]] ? 'review' : 'idle'; msg = ''; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'go') { if (await micOn()) { started = true; const first = IDS.findIndex(id => !MEM[id] && !hasBlank(id)); cur = first < 0 ? 0 : first; state = MEM[IDS[cur]] ? 'review' : 'idle'; msg = ''; render(); } return; }
+  if (b.id === 'rec') { state === 'rec' ? stopRec() : startRec(); return; }
+  if (b.id === 'prev') return move(cur - 1);
+  if (b.id === 'next') return move(cur + 1);
+  if (b.id === 'play') return playTake();
+  if (b.id === 'del') { stopPlay(); await delTake(IDS[cur]); state = 'idle'; render(); return; }
+  if (b.id === 'keep') { const nx = IDS.findIndex((id, i) => i > cur && !MEM[id] && !hasBlank(id)); return move(nx < 0 ? cur + 1 : nx); }
+  if (b.id === 'send') return sendAll();
+  if (b.dataset.i) return move(+b.dataset.i);
+});
+loadTakes().then(render);
+</script>
+</body></html>

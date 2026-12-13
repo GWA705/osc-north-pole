@@ -1,0 +1,4 @@
+node_modules/
+phone-config.json
+rec-env.txt
+*.bak*

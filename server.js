@@ -1,0 +1,98 @@
+// Operation Save Christmas: phone game relay.
+// One game at a time. The laptop (host) proves itself with HOST_KEY; phones join with the 4-letter code shown on the TV.
+// Holds only team picks, first names, silly elf names, taps and votes, in memory. Photos are passed straight to the
+// laptop and never stored.
+'use strict';
+const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
+const { WebSocketServer } = require('ws');
+
+const PORT = +process.env.PORT || 8787;
+const HOST_KEY = process.env.HOST_KEY || 'dev-key';
+const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+const CODE = [...crypto.createHash('sha256').update('osc:' + HOST_KEY).digest()].slice(0, 4).map(b => ALPHA[b % ALPHA.length]).join('');
+const PHONE = fs.readFileSync(path.join(__dirname, 'public', 'phone.html'));
+// Voice booth: family members record their lines at /rec/<token>/<group>. The lines themselves (family names and all)
+// are not in this repo: they arrive in the REC_LINES environment variable (gzip + base64 JSON), so the code stays public-safe.
+const REC_PAGE = fs.readFileSync(path.join(__dirname, 'public', 'rec.html'), 'utf8');
+const REC_TOKEN = crypto.createHash('sha256').update('rec:' + HOST_KEY).digest('hex').slice(0, 10);
+let REC = {};
+try { if (process.env.REC_LINES) REC = JSON.parse(require('zlib').gunzipSync(Buffer.from(process.env.REC_LINES, 'base64')).toString('utf8')).groups || {}; } catch (e) { console.error('REC_LINES unreadable'); }
+const recPage = g => REC_PAGE.replace('/*__REC__*/', () => 'const REC = ' + JSON.stringify(g).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, c => '\\u' + c.charCodeAt(0).toString(16)) + ';');
+
+const game = { host: null, players: new Map(), mode: { mode: 'wait' }, scans: new Map(), teams: [] };
+const send = (ws, o) => { try { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); } catch (e) {} };
+const clean = (s, n) => String(s || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, n);
+const KINDS = new Set(['kid', 'you', 'grandma', 'grandpa', 'dave', 'baby']);
+function cleanTeams(list){ return (Array.isArray(list) ? list : []).slice(0, 8).map(t => ({ id: String(t && t.id || '').toLowerCase().replace(/[^a-z]/g, '').slice(0, 12), n: clean(t && t.n, 24), c: /^#[0-9a-f]{6}$/i.test(t && t.c) ? t.c : '#3a6fd8', k: KINDS.has(t && t.k) ? t.k : 'kid', sub: clean(t && t.sub, 24) })).filter(t => t.id && t.n); }
+function roster(){ return [...game.players.values()].map(p => ({ pid: p.pid, name: p.name, team: p.team, elf: p.elf, online: !!(p.ws && p.ws.readyState === 1) })); }
+function toHost(o){ send(game.host, o); }
+function pushRoster(){ toHost({ t: 'players', list: roster() }); }
+function broadcast(o){ for (const p of game.players.values()) send(p.ws, o); }
+
+const server = http.createServer((req, res) => {
+  const u = new URL(req.url, 'http://x');
+  if (u.pathname === '/health') { res.writeHead(200, { 'content-type': 'text/plain', 'cache-control': 'no-store' }); return res.end('ok'); }
+  const rm = u.pathname.match(/^\/rec\/([0-9a-f]{10})\/([a-z]{1,12})$/);
+  if (rm && rm[1] === REC_TOKEN && Object.prototype.hasOwnProperty.call(REC, rm[2])) {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-robots-tag': 'noindex' });
+    return res.end(recPage(REC[rm[2]]));
+  }
+  if (u.pathname === '/' || /^\/t\/(?:[1-6]|gift)$/.test(u.pathname)) {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' });
+    return res.end(PHONE);
+  }
+  res.writeHead(404, { 'content-type': 'text/plain' }); res.end('Not found');
+});
+
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 4 * 1024 * 1024 });
+wss.on('connection', ws => {
+  ws.alive = true; ws.on('pong', () => { ws.alive = true; });
+  ws.on('message', raw => {
+    let m; try { m = JSON.parse(raw); } catch (e) { return; }
+    if (!m || typeof m.t !== 'string') return;
+    // ---------- the laptop ----------
+    if (m.t === 'host') {
+      if (m.key !== HOST_KEY) return send(ws, { t: 'denied' });
+      if (game.host && game.host !== ws) { send(game.host, { t: 'replaced' }); try { game.host.close(); } catch (e) {} }
+      game.host = ws; ws.role = 'host'; if (m.teams) game.teams = cleanTeams(m.teams); send(ws, { t: 'hosted', code: CODE }); pushRoster(); broadcast({ t: 'hoston', on: true }); for (const c of wss.clients) if (c.codeOk && c.role !== 'host') send(c, { t: 'teams', teams: game.teams, host: true }); return;
+    }
+    if (ws.role === 'host') {
+      if (m.t === 'mode') { game.mode = m.mode && typeof m.mode === 'object' ? m.mode : { mode: 'watch' }; broadcast({ t: 'mode', mode: game.mode }); }
+      else if (m.t === 'scanres') { const s = game.scans.get(m.sid); if (s) { send(s, { t: 'scanres', ok: !!m.ok, msg: clean(m.msg, 160), n: m.n }); game.scans.delete(m.sid); } }
+      else if (m.t === 'reset') { for (const p of game.players.values()) send(p.ws, { t: 'reset' }); game.players.clear(); pushRoster(); }
+      return;
+    }
+    // ---------- phones ----------
+    if (m.t === 'hello') { // a phone checks the code before it is shown the teams
+      if (String(m.code || '').toUpperCase() !== CODE) return send(ws, { t: 'badcode' });
+      ws.codeOk = true; return send(ws, { t: 'teams', teams: game.teams, host: !!game.host });
+    }
+    if (m.t === 'join') {
+      if (String(m.code || '').toUpperCase() !== CODE) return send(ws, { t: 'badcode' });
+      const team = game.teams.some(t => t.id === m.team) ? m.team : null; if (!team) return send(ws, { t: 'badteam', teams: game.teams });
+      const pid = /^[a-z0-9]{6,24}$/.test(m.pid || '') ? m.pid : crypto.randomBytes(8).toString('hex');
+      const prev = game.players.get(pid); if (prev && prev.ws && prev.ws !== ws) { try { prev.ws.close(); } catch (e) {} }
+      const p = { pid, team, name: clean(m.name, 20), elf: clean(m.elf, 48), ws };
+      game.players.set(pid, p); ws.role = 'phone'; ws.pid = pid;
+      send(ws, { t: 'joined', pid, code: CODE, host: !!game.host }); send(ws, { t: 'mode', mode: game.mode }); pushRoster(); return;
+    }
+    if (m.t === 'scan') { // a hunt tag opened straight from the phone camera (may not have joined)
+      const tag = /^(?:[1-6]|gift)$/.test(String(m.tag)) ? String(m.tag) : null; if (!tag) return;
+      if (!game.host) return send(ws, { t: 'scanres', ok: false, msg: 'Mission Control is not connected yet. Tell a grown-up!', retry: true });
+      const sid = crypto.randomBytes(6).toString('hex'); game.scans.set(sid, ws); setTimeout(() => game.scans.delete(sid), 20000);
+      const p = game.players.get(m.pid); toHost({ t: 'scan', sid, tag, team: p ? p.team : null, name: p ? p.name : '' }); return;
+    }
+    const p = ws.pid && game.players.get(ws.pid); if (!p || p.ws !== ws) return;
+    if (m.t === 'answer') toHost({ t: 'answer', pid: p.pid, team: p.team, n: m.n, choice: clean(m.choice, 40) });
+    else if (m.t === 'vote') { if (m.v === 'naughty' || m.v === 'nice') toHost({ t: 'vote', pid: p.pid, team: p.team, v: m.v }); }
+    else if (m.t === 'jingle') toHost({ t: 'jingle', n: Math.max(1, Math.min(10, +m.n || 1)), team: p.team });
+    else if (m.t === 'photo') { if (typeof m.data === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(m.data) && m.data.length < 3.9e6) { toHost({ t: 'photo', data: m.data, team: p.team, name: p.name }); send(ws, { t: 'photook' }); } else send(ws, { t: 'photobad' }); }
+  });
+  ws.on('close', () => {
+    if (ws === game.host) { game.host = null; broadcast({ t: 'hoston', on: false }); }
+    else if (ws.role === 'phone') pushRoster();
+  });
+});
+// keep connections (and the free host) awake; drop dead sockets
+setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; try { ws.ping(); } catch (e) {} } }, 25000);
+server.listen(PORT, () => console.log(`phone game on :${PORT} · join code ${CODE}`));
