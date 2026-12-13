@@ -7,4 +7,8 @@ URL=$(python3 -c "import json;print(json.load(open('$D/phone-config.json'))['url
 ADM=$(python3 -c "import json,hashlib;k=json.load(open('$D/phone-config.json'))['key'];print(hashlib.sha256(('admin:'+k).encode()).hexdigest()[:16])")
 (cd "$X" && env -u OSC_PHONE_URL python3 build_v1.py)
 grep -q localhost "$X/show.html" && { echo "show still points at localhost"; exit 1; }
-curl -sf -X PUT --data-binary @"$X/show.html" "$URL/admin/$ADM/show-html"; echo
+for i in 1 2 3 4 5; do
+  if R=$(curl -sS -f -X PUT --data-binary @"$X/show.html" "$URL/admin/$ADM/show-html") && curl -sf "$URL/admin/$ADM/show/" | grep -q osc-main; then echo "uploaded: $R"; exit 0; fi
+  echo "upload try $i failed, retrying"; sleep 20
+done
+echo "UPLOAD FAILED"; exit 1
