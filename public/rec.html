@@ -12,7 +12,7 @@
 :root{--night:#070b22;--ink:#eef2ff;--muted:#a9b2d8;--aurora:#3ef0a8;--gold:#ffcc4d;--red:#e8303f;--pine:#1f9d55;--line:rgba(255,255,255,.15);color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
-html,body{margin:0}
+html{background:#0a0f30}html,body{margin:0}
 body{background:linear-gradient(#141c52,#0a0f30) fixed;color:var(--ink);font:800 17px/1.4 Nunito,system-ui,sans-serif;overflow-x:hidden}
 main{max-width:560px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(120px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));display:flex;flex-direction:column;gap:16px}
 small{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--aurora);font-weight:900}
@@ -53,6 +53,8 @@ button:focus-visible,.btn:focus-visible{outline:3px solid #fff;outline-offset:3p
 .row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dock{position:fixed;left:0;right:0;bottom:0;padding:12px max(16px,env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:rgba(7,11,34,.92);backdrop-filter:blur(8px);border-top:1px solid var(--line)}
 .dock .btn{max-width:528px;margin:0 auto}
+.help{background:#2a1330;border:2px solid #e8303f;border-radius:18px;padding:16px;display:grid;gap:10px}.help h2{color:#ff8a94}.help ol{margin:0;padding-left:22px;color:var(--ink);display:grid;gap:6px}.help .plan{border-top:1px solid var(--line);padding-top:10px;color:var(--muted)}.help .plan b{color:var(--ink)}
+.cloud{display:flex;gap:8px;align-items:center;justify-content:center;font:900 14px Nunito,sans-serif;color:var(--muted)}.cloud.ok{color:var(--aurora)}.cloud.off{color:#ffb4ba}
 .warn{background:#5a1422;color:#fff;border-radius:14px;padding:12px 14px;font-weight:900}
 .okmsg{background:#123f2a;color:#d9ffe9;border-radius:14px;padding:12px 14px;font-weight:900}
 @media (prefers-reduced-motion:reduce){.rec.on{animation:none}}
@@ -79,6 +81,45 @@ const MEM = {}; // fallback when IndexedDB is unavailable (private mode)
 let persist = true;
 async function putTake(id, blob){ MEM[id] = blob; if (!persist) return; try { await idb('readwrite', s => s.put(blob, keyOf(id))); } catch (e) { persist = false; } }
 async function delTake(id){ delete MEM[id]; if (!persist) return; try { await idb('readwrite', s => s.delete(keyOf(id))); } catch (e) {} }
+/* ---------- cloud copy: every take is also kept at the North Pole, so nothing is lost ---------- */
+const BASE = location.pathname.replace(/\/+$/, '');
+let CID = '';
+try { CID = localStorage.getItem('osc-rec-cid') || ''; } catch (e) {}
+const UP = {}; let cloudOk = null, cloudPersistent = true, restoreOffer = null;
+async function cidInit(){
+  if (!CID) { try { CID = (await idb('readonly', s => s.get('meta:cid'))) || ''; } catch (e) {} }
+  if (!/^[a-z0-9]{8,24}$/.test(CID)) { const a = new Uint8Array(9); crypto.getRandomValues(a); CID = [...a].map(b => (b % 36).toString(36)).join('') + Date.now().toString(36).slice(-3); }
+  try { localStorage.setItem('osc-rec-cid', CID); } catch (e) {}
+  if (persist) { try { await idb('readwrite', s => s.put(CID, 'meta:cid')); } catch (e) {} }
+  try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
+}
+const api = (part, q) => `${BASE}/${part}?c=${CID}${q || ''}`;
+async function upload(id){
+  const b = MEM[id]; if (!b) return false;
+  try { const r = await fetch(api('take/' + id), { method: 'PUT', headers: { 'content-type': b.type || 'audio/mp4' }, body: b });
+    if (!r.ok) throw 0; const j = await r.json(); UP[id] = true; cloudOk = true; cloudPersistent = j.persistent !== false; return true; }
+  catch (e) { cloudOk = false; return false; }
+}
+let pushing = false, again = false;
+async function pushAll(){ if (pushing) { again = true; return; } pushing = true; do { again = false; for (const id of IDS) if (MEM[id] && !UP[id]) { if (!(await upload(id))) { again = false; break; } } } while (again); pushing = false; render(); }
+async function syncCloud(){
+  try { const r = await fetch(api('sync')); if (!r.ok) throw 0; const j = await r.json(); cloudOk = true; cloudPersistent = j.persistent !== false;
+    for (const id of j.mine) { if (MEM[id]) UP[id] = true; else { const a = await fetch(api('take/' + id)); if (a.ok) { const b = await a.blob(); await putTake(id, b); UP[id] = true; } } }
+    if (!IDS.some(id => MEM[id])) { let best = null; for (const [c, ids] of Object.entries(j.others || {})) if (!best || ids.length > best.ids.length) best = { c, ids }; restoreOffer = best; }
+  } catch (e) { cloudOk = false; }
+  render(); pushAll();
+}
+async function restoreFrom(o){
+  msg = 'Bringing your recordings back…'; render();
+  for (const id of o.ids) { try { const a = await fetch(api('take/' + id, '&from=' + o.c)); if (a.ok) await putTake(id, await a.blob()); } catch (e) {} }
+  restoreOffer = null; msg = ''; render(); pushAll();
+}
+setInterval(() => { if (IDS.some(id => MEM[id] && !UP[id])) pushAll(); }, 30000);
+addEventListener('online', pushAll);
+const cloudLine = () => { const n = IDS.filter(i => MEM[i]).length, u = IDS.filter(i => MEM[i] && UP[i]).length; if (!n) return '';
+  if (cloudOk === false && u < n) return `<div class="cloud off">⚠ No internet right now. ${n - u} take${n - u === 1 ? '' : 's'} waiting to upload; they're safe on this phone.</div>`;
+  return u === n ? `<div class="cloud ok">✓ All ${n} safely saved at the North Pole${cloudPersistent ? '' : ' (temporary)'}</div>` : `<div class="cloud">Saving to the North Pole… ${u} of ${n}</div>`; };
+
 async function loadTakes(){ try { for (const id of IDS) { const b = await idb('readonly', s => s.get(keyOf(id))); if (b) MEM[id] = b; } } catch (e) { persist = false; } }
 
 /* ---------- recording ---------- */
@@ -88,7 +129,8 @@ const extOf = t => /mp4|aac|m4a/i.test(t) ? 'm4a' : /ogg/i.test(t) ? 'ogg' : /wa
 async function micOn(){
   if (stream) return true;
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true } }); }
-  catch (e) { msg = e && e.name === 'NotAllowedError' ? 'The microphone is blocked. Allow it for this page in your browser settings, then reload.' : 'No microphone found on this device.'; render(); return false; }
+  catch (e) { const n = e && e.name; micErr = n === 'NotAllowedError' || n === 'SecurityError' ? 'blocked' : n === 'NotReadableError' || n === 'AbortError' ? 'busy' : n === 'NotFoundError' || n === 'OverconstrainedError' ? 'none' : 'blocked'; msg = ''; render(); return false; }
+  micErr = '';
   try { const AC = window.AudioContext || window.webkitAudioContext; const ac = new AC(); const src = ac.createMediaStreamSource(stream); an = ac.createAnalyser(); an.fftSize = 512; src.connect(an); if (ac.state === 'suspended') ac.resume(); } catch (e) { an = null; }
   return true;
 }
@@ -108,7 +150,7 @@ async function startRec(){
   rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
   rec.onstop = async () => { const t = rec.mimeType || type || 'audio/webm'; const blob = new Blob(chunks, { type: t.split(';')[0] });
     if (blob.size < 2000) { state = 'idle'; msg = 'That was too short. Tap the red button, say the line, then tap it again.'; render(); return; }
-    await putTake(IDS[cur], blob); state = 'review'; msg = ''; render(); playTake(); };
+    const tid = IDS[cur]; await putTake(tid, blob); UP[tid] = false; state = 'review'; msg = ''; render(); playTake(); upload(tid).then(render); };
   rec.start(); recStart = Date.now(); state = 'rec'; msg = ''; render(); meterLoop();
 }
 function stopRec(){ if (rec && rec.state !== 'inactive') rec.stop(); cancelAnimationFrame(raf); }
@@ -149,12 +191,32 @@ async function sendAll(){
 }
 
 /* ---------- screens ---------- */
-let started = false;
+let started = false, micErr = '';
+const UA = navigator.userAgent || '';
+const IOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
+const INAPP = /FBAN|FBAV|FB_IAB|Instagram|Messenger|Line\/|Snapchat|TikTok|LinkedInApp/i.test(UA);
+const IOS_CHROME = IOS && /CriOS/.test(UA), IOS_OTHER = IOS && /FxiOS|EdgiOS|OPiOS/.test(UA), ANDROID = /Android/.test(UA), SAMSUNG = /SamsungBrowser/.test(UA);
+function micHelp(){
+  const first = IDS.find(id => !hasBlank(id)) || IDS[0];
+  let title = 'The microphone is blocked', steps = '';
+  if (micErr === 'busy') { title = 'Another app is using the microphone'; steps = `<li>Hang up any phone or FaceTime call, and close apps that record (camera, voice memos, Zoom).</li><li>Come back here and tap <b>Try again</b>.</li><li>Still stuck? Restart the phone, then open this link again.</li>`; }
+  else if (micErr === 'none') { title = 'No microphone found'; steps = `<li>Unplug or disconnect any headphones or Bluetooth earbuds, then tap <b>Try again</b>.</li><li>On a computer without a microphone, open this link on your phone instead.</li>`; }
+  else if (INAPP) { title = 'Open this in your real web browser'; steps = `<li>This link opened inside another app (like Facebook or Instagram), and those block the microphone.</li><li>Tap the <b>•••</b> or <b>⋮</b> menu at the top or bottom, then <b>Open in ${IOS ? 'Safari' : 'Chrome'}</b> (or “Open in browser”).</li><li>Everything you recorded stays safe.</li>`; }
+  else if (IOS_CHROME || IOS_OTHER) steps = `<li>Open your iPhone's <b>Settings</b> app.</li><li>Scroll down to <b>Apps</b>, then <b>${IOS_CHROME ? 'Chrome' : 'your browser'}</b>, and turn <b>Microphone</b> on.</li><li>Come back here and tap <b>Try again</b>. When it asks to use the microphone, tap <b>Allow</b>.</li><li>Easiest of all: copy this link and open it in <b>Safari</b>.</li>`;
+  else if (IOS) steps = `<li>Tap the <b>aA</b> button (or the <b>☰</b> page menu) beside the web address.</li><li>Tap <b>Website Settings</b>, then set <b>Microphone</b> to <b>Allow</b> (or Ask).</li><li>Tap <b>Try again</b>. If nothing pops up, pull the page down to reload, then tap the yellow button.</li><li>No luck? Open the <b>Settings</b> app → <b>Apps</b> → <b>Safari</b> → <b>Microphone</b> → <b>Ask</b> or <b>Allow</b>.</li>`;
+  else if (SAMSUNG) steps = `<li>Tap the <b>🔒</b> icon beside the web address, then <b>Permissions</b>, and allow <b>Microphone</b>.</li><li>Or: phone <b>Settings</b> → <b>Apps</b> → <b>Samsung Internet</b> → <b>Permissions</b> → <b>Microphone</b> → Allow.</li><li>Come back and tap <b>Try again</b>.</li>`;
+  else if (ANDROID) steps = `<li>Tap the icon at the left of the web address (a 🔒 or two little sliders).</li><li>Tap <b>Permissions</b> (or Site settings) and set <b>Microphone</b> to <b>Allow</b>.</li><li>If it still won't: phone <b>Settings</b> → <b>Apps</b> → <b>Chrome</b> → <b>Permissions</b> → <b>Microphone</b> → Allow.</li><li>Come back and tap <b>Try again</b>.</li>`;
+  else steps = `<li>Click the icon at the left of the web address and set <b>Microphone</b> to <b>Allow</b>.</li><li>Check your computer's privacy settings allow the browser to use the microphone.</li><li>Reload the page and click <b>Try again</b>.</li>`;
+  return `<div class="help" role="alert"><h2>${title}</h2><ol>${steps}</ol>
+    <p class="plan"><b>Plan B, works on any phone:</b> open your <b>${IOS ? 'Voice Memos' : 'Recorder'}</b> app and make one short recording per line. Rename each one with its line number, like <b>${esc(first)}</b>, then text or email them to Sean. The line numbers are in the list on the next screen and on your printed script.</p>
+    <button type="button" class="btn" id="peek">Show me the lines</button></div>`;
+}
 function doneCount(){ return NEED.filter(id => MEM[id]).length; }
 function render(){
   const app = $('app'), id = IDS[cur], L = REC.lines[id], have = !!MEM[id], n = doneCount();
   $('dock').hidden = !started || !IDS.some(i => MEM[i]);
-  $('send').textContent = n >= NEED.length ? 'All done! Send my recordings to Sean' : `Send what I have so far (${IDS.filter(i => MEM[i]).length})`;
+  const allUp = IDS.filter(i => MEM[i]).every(i => UP[i]);
+  $('send').textContent = allUp && cloudPersistent ? (n >= NEED.length ? 'All done! Sean already has them ✓' : 'Sean gets these automatically ✓ (tap to send a copy)') : n >= NEED.length ? 'All done! Send my recordings to Sean' : `Send what I have so far (${IDS.filter(i => MEM[i]).length})`;
   if (!started) {
     app.innerHTML = `<small>North Pole Voice Booth</small><h1>${esc(REC.title)}</h1><p>${esc(REC.intro)}</p>
     <div class="card"><h2>How it works</h2><ol class="how">
@@ -167,8 +229,10 @@ function render(){
       <li>When you're done, tap <b>Send my recordings to Sean</b> and text or email him the file.</li>
     </ol></div>
     <p>${NEED.length} lines${IDS.length > NEED.length ? ` (plus ${IDS.length - NEED.length} with a blank Sean fills in later)` : ''}. About ${Math.max(5, Math.round(IDS.length * 0.35))} minutes.${REC.due ? ` Please send by <b style="color:var(--gold)">${esc(REC.due)}</b>.` : ''}</p>
+    ${restoreOffer ? `<div class="okmsg">We found ${restoreOffer.ids.length} recording${restoreOffer.ids.length === 1 ? '' : 's'} you already made with this link. <button type="button" class="btn" id="restore" style="margin-top:10px">Bring them back</button><button type="button" class="link" id="norestore" style="all:unset;display:block;margin-top:8px;text-decoration:underline;cursor:pointer">No thanks, start fresh</button></div>` : ''}
+    ${micErr ? micHelp() : ''}
     ${msg ? `<div class="warn" role="alert">${esc(msg)}</div>` : ''}
-    ${!window.MediaRecorder || !navigator.mediaDevices ? `<div class="warn">This browser can't record. On iPhone use Safari; on Android use Chrome. Or use your Voice Memos app and name each recording with its line number, like “${esc(IDS[0])}”.</div>` : `<button type="button" class="btn" id="go">${n ? `Keep going (${n} of ${NEED.length} done)` : 'Turn on the microphone'}</button>`}`;
+    ${!window.MediaRecorder || !navigator.mediaDevices ? `<div class="warn">This browser can't record. On iPhone use Safari; on Android use Chrome. Or use your Voice Memos app and name each recording with its line number, like “${esc(IDS[0])}”.</div>` : `<button type="button" class="btn" id="go">${micErr ? 'Try again' : n ? `Keep going (${n} of ${NEED.length} done)` : 'Turn on the microphone'}</button>`}`;
     return;
   }
   const pct = Math.round(100 * n / NEED.length);
@@ -182,24 +246,29 @@ function render(){
     <button type="button" class="nav" id="next" aria-label="Next line"${cur < IDS.length - 1 ? '' : ' disabled'}>›</button></div>
   <div class="status" role="status">${state === 'rec' ? `<span style="color:#ff8a94">● Recording… <span id="tmr">0s</span> · tap to stop</span>` : have ? 'Happy with it? Tap Next. Not quite? Record it again.' : 'Tap the red button and say the line.'}</div>
   ${have && state !== 'rec' ? `<div class="takes"><button type="button" class="btn ghost" id="play">▶ Play</button><button type="button" class="btn ghost" id="del">Delete</button><button type="button" class="btn" id="keep">Next ›</button></div>` : ''}
-  ${msg ? `<div class="${/Sent|Saved/.test(msg) ? 'okmsg' : 'warn'}" role="alert">${esc(msg)}</div>` : ''}
+  ${cloudLine()}
+  ${msg ? `<div class="${/Sent|Saved|Bringing/.test(msg) ? 'okmsg' : 'warn'}" role="alert">${esc(msg)}</div>` : ''}
   <h2 style="margin-top:8px">All lines</h2>
-  <div class="list">${IDS.map((k, i) => `<button type="button" class="row${i === cur ? ' cur' : ''}" data-i="${i}"><b>${esc(k)}</b><span>${esc(REC.lines[k].text)}</span><span class="ck">${MEM[k] ? '✓' : hasBlank(k) ? '·' : ''}</span></button>`).join('')}</div>`;
+  <div class="list">${IDS.map((k, i) => `<button type="button" class="row${i === cur ? ' cur' : ''}" data-i="${i}"><b>${esc(k)}</b><span>${esc(REC.lines[k].text)}</span><span class="ck">${MEM[k] ? (UP[k] ? '✓' : '<span style="color:var(--gold)">•</span>') : hasBlank(k) ? '·' : ''}</span></button>`).join('')}</div>`;
   if (state === 'rec') meterLoop();
+  if (micErr) { const h = document.createElement('div'); h.innerHTML = micHelp(); const box = h.firstElementChild; box.querySelector('#peek').remove(); app.insertBefore(box, app.children[1]); }
 }
 function move(to){ if (state === 'rec') return; stopPlay(); cur = Math.max(0, Math.min(IDS.length - 1, to)); state = MEM[IDS[cur]] ? 'review' : 'idle'; msg = ''; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
 document.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.id === 'go') { if (await micOn()) { started = true; const first = IDS.findIndex(id => !MEM[id] && !hasBlank(id)); cur = first < 0 ? 0 : first; state = MEM[IDS[cur]] ? 'review' : 'idle'; msg = ''; render(); } return; }
+  if (b.id === 'peek') { started = true; cur = 0; state = MEM[IDS[0]] ? 'review' : 'idle'; render(); return; }
   if (b.id === 'rec') { state === 'rec' ? stopRec() : startRec(); return; }
   if (b.id === 'prev') return move(cur - 1);
   if (b.id === 'next') return move(cur + 1);
   if (b.id === 'play') return playTake();
-  if (b.id === 'del') { stopPlay(); await delTake(IDS[cur]); state = 'idle'; render(); return; }
+  if (b.id === 'del') { stopPlay(); const did = IDS[cur]; await delTake(did); delete UP[did]; fetch(api('take/' + did), { method: 'DELETE' }).catch(() => {}); state = 'idle'; render(); return; }
+  if (b.id === 'restore' && restoreOffer) return restoreFrom(restoreOffer);
+  if (b.id === 'norestore') { restoreOffer = null; render(); return; }
   if (b.id === 'keep') { const nx = IDS.findIndex((id, i) => i > cur && !MEM[id] && !hasBlank(id)); return move(nx < 0 ? cur + 1 : nx); }
   if (b.id === 'send') return sendAll();
   if (b.dataset.i) return move(+b.dataset.i);
 });
-loadTakes().then(render);
+loadTakes().then(cidInit).then(() => { render(); syncCloud(); });
 </script>
 </body></html>

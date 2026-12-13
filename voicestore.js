@@ -1,0 +1,106 @@
+// Voice Booth storage: every take a reader records is uploaded here as soon as it is made, so nothing is lost if a
+// phone clears its storage. Files live on Render's persistent disk (DATA_DIR, default /var/data). Without a disk they
+// go to a temporary folder that is wiped on every restart or deploy, and the admin page says so in red.
+'use strict';
+const fs = require('fs'), path = require('path'), os = require('os');
+
+const MAX_BYTES = 4 * 1024 * 1024, MAX_READERS = 30;
+const TYPES = { 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/aac': 'm4a', 'audio/webm': 'webm', 'audio/ogg': 'ogg', 'video/mp4': 'm4a', 'video/webm': 'webm' };
+const MIME = { m4a: 'audio/mp4', webm: 'audio/webm', ogg: 'audio/ogg' };
+
+function pickDir(){
+  const want = process.env.DATA_DIR || '/var/data';
+  try { const d = path.join(want, 'voice-booth'); fs.mkdirSync(d, { recursive: true }); fs.accessSync(d, fs.constants.W_OK); const t = path.join(d, '.probe'); fs.writeFileSync(t, 'ok'); fs.unlinkSync(t); return { dir: d, persistent: true }; }
+  catch (e) { const d = path.join(os.tmpdir(), 'voice-booth'); fs.mkdirSync(d, { recursive: true }); return { dir: d, persistent: false }; }
+}
+const STORE = pickDir();
+console.log(`voice booth storage: ${STORE.dir} (${STORE.persistent ? 'PERMANENT disk' : 'TEMPORARY: add a Render disk'})`);
+
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function zip(files){ // [{name, data:Buffer, mtime:Date}] -> Buffer (stored; audio is already compressed)
+  const parts = [], central = []; let off = 0;
+  for (const f of files) {
+    const name = Buffer.from(f.name, 'utf8'), d = f.mtime || new Date(), crc = crc32(f.data);
+    const dt = ((d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)) & 0xFFFF, dd = (((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate()) & 0xFFFF;
+    const h = Buffer.alloc(30); h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(20, 4); h.writeUInt16LE(0x0800, 6); h.writeUInt16LE(dt, 10); h.writeUInt16LE(dd, 12); h.writeUInt32LE(crc, 14); h.writeUInt32LE(f.data.length, 18); h.writeUInt32LE(f.data.length, 22); h.writeUInt16LE(name.length, 26);
+    const c = Buffer.alloc(46); c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(20, 4); c.writeUInt16LE(20, 6); c.writeUInt16LE(0x0800, 8); c.writeUInt16LE(dt, 12); c.writeUInt16LE(dd, 14); c.writeUInt32LE(crc, 16); c.writeUInt32LE(f.data.length, 20); c.writeUInt32LE(f.data.length, 24); c.writeUInt16LE(name.length, 28); c.writeUInt32LE(off, 42);
+    parts.push(h, name, f.data); central.push(c, name); off += 30 + name.length + f.data.length;
+  }
+  const cs = central.reduce((s, b) => s + b.length, 0), e = Buffer.alloc(22);
+  e.writeUInt32LE(0x06054b50, 0); e.writeUInt16LE(files.length, 8); e.writeUInt16LE(files.length, 10); e.writeUInt32LE(cs, 12); e.writeUInt32LE(off, 16);
+  return Buffer.concat([...parts, ...central, e]);
+}
+
+const gdir = g => path.join(STORE.dir, g);
+// file name: <LINE>__<readerId>.<ext>   e.g. G12__k3j9x8a2b1c4.m4a
+function list(g){
+  let names = []; try { names = fs.readdirSync(gdir(g)); } catch (e) {}
+  return names.map(n => { const m = n.match(/^([A-Z]\d{1,2})__([a-z0-9]{8,24})\.(m4a|webm|ogg)$/); if (!m) return null; const st = fs.statSync(path.join(gdir(g), n)); return { id: m[1], cid: m[2], ext: m[3], file: n, size: st.size, mtime: st.mtime }; }).filter(Boolean);
+}
+const send = (res, code, body, type) => { res.writeHead(code, { 'content-type': type || 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-robots-tag': 'noindex' }); res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body)); };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// Reader API: /rec/<token>/<group>/sync?c=  ·  /rec/<token>/<group>/take/<ID>?c=  (PUT / GET / DELETE)
+function handleReader(req, res, u, group, lines){
+  const sub = u.pathname.split('/').slice(4); const cid = u.searchParams.get('c') || '';
+  if (!/^[a-z0-9]{8,24}$/.test(cid)) return send(res, 400, { error: 'bad reader id' });
+  if (sub[0] === 'sync' && req.method === 'GET') {
+    const all = list(group), mine = all.filter(f => f.cid === cid).map(f => f.id), others = {};
+    for (const f of all) if (f.cid !== cid) (others[f.cid] = others[f.cid] || []).push(f.id);
+    return send(res, 200, { persistent: STORE.persistent, mine, others });
+  }
+  if (sub[0] !== 'take' || !sub[1] || !Object.prototype.hasOwnProperty.call(lines, sub[1])) return send(res, 404, { error: 'not found' });
+  const id = sub[1], src = u.searchParams.get('from') || cid;
+  if (req.method === 'GET') {
+    if (!/^[a-z0-9]{8,24}$/.test(src)) return send(res, 400, { error: 'bad reader id' });
+    const f = list(group).find(x => x.id === id && x.cid === src); if (!f) return send(res, 404, { error: 'not found' });
+    return send(res, 200, fs.readFileSync(path.join(gdir(group), f.file)), MIME[f.ext]);
+  }
+  if (req.method === 'DELETE') { for (const f of list(group)) if (f.id === id && f.cid === cid) fs.unlinkSync(path.join(gdir(group), f.file)); return send(res, 200, { ok: true }); }
+  if (req.method === 'PUT') {
+    const ext = TYPES[String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase()];
+    if (!ext) return send(res, 415, { error: 'audio only' });
+    const all = list(group); if (!all.some(f => f.cid === cid) && new Set(all.map(f => f.cid)).size >= MAX_READERS) return send(res, 429, { error: 'too many readers' });
+    const chunks = []; let n = 0, dead = false;
+    req.on('data', c => { n += c.length; if (n > MAX_BYTES) { dead = true; send(res, 413, { error: 'too big' }); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => {
+      if (dead) return; const data = Buffer.concat(chunks); if (data.length < 500) return send(res, 400, { error: 'empty' });
+      fs.mkdirSync(gdir(group), { recursive: true });
+      for (const f of all) if (f.id === id && f.cid === cid) fs.unlinkSync(path.join(gdir(group), f.file));
+      const tmp = path.join(gdir(group), `.${id}__${cid}.part`); fs.writeFileSync(tmp, data); fs.renameSync(tmp, path.join(gdir(group), `${id}__${cid}.${ext}`));
+      send(res, 200, { ok: true, persistent: STORE.persistent });
+    });
+    return;
+  }
+  send(res, 405, { error: 'method' });
+}
+
+// Sean's private page: /admin/<adminToken>   ·  /admin/<adminToken>/<group>.zip   ·  /admin/<adminToken>/<group>-every-take.zip
+function handleAdmin(req, res, u, REC, links){
+  const sub = u.pathname.split('/').slice(3);
+  const z = sub[0] && sub[0].match(/^([a-z]{1,12})(-every-take)?\.zip$/);
+  if (z && REC[z[1]]) {
+    const g = z[1], who = String(REC[g].who || 'voice').replace(/[^A-Za-z]/g, ''); let files = list(g);
+    if (!z[2]) { const best = {}; for (const f of files) if (!best[f.id] || f.mtime > best[f.id].mtime) best[f.id] = f; files = Object.values(best); }
+    files.sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true }) || a.mtime - b.mtime);
+    const out = zip(files.map(f => ({ name: z[2] ? `${f.id}-${who}-${f.cid.slice(0, 4)}.${f.ext}` : `${f.id}-${who}.${f.ext}`, data: fs.readFileSync(path.join(gdir(g), f.file)), mtime: f.mtime })));
+    res.writeHead(200, { 'content-type': 'application/zip', 'content-disposition': `attachment; filename="${g}${z[2] || ''}-${files.length}-lines.zip"`, 'cache-control': 'no-store', 'x-robots-tag': 'noindex' });
+    return res.end(out);
+  }
+  if (sub.length && sub[0] !== '') return send(res, 404, 'Not found', 'text/plain');
+  const rows = Object.entries(REC).map(([g, G]) => {
+    const files = list(g), ids = Object.keys(G.lines), got = new Set(files.map(f => f.id)), readers = new Set(files.map(f => f.cid)).size;
+    const last = files.reduce((m, f) => f.mtime > m ? f.mtime : m, new Date(0));
+    return `<section><h2>${esc(G.title)}</h2><p><b>${got.size} of ${ids.length}</b> lines recorded · ${readers} phone${readers === 1 ? '' : 's'}${got.size ? ` · last take ${esc(last.toUTCString())}` : ''}</p>
+      <div class="ids">${ids.map(i => `<span class="${got.has(i) ? 'y' : ''}">${esc(i)}</span>`).join('')}</div>
+      <p><a class="btn" href="${esc(g)}.zip">Download ${esc(g)} zip (newest take of each line)</a> <a href="${esc(g)}-every-take.zip">every take from every phone</a></p>
+      <p class="link">Reader link: <code>${esc(links[g])}</code></p></section>`;
+  }).join('');
+  send(res, 200, `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Voice Booth inbox</title>
+<style>body{font:16px/1.45 system-ui,sans-serif;background:#0a0f30;color:#eef2ff;margin:0;padding:20px;max-width:760px;margin:auto}h1{margin:0 0 6px}h2{margin:0 0 4px;color:#ffcc4d}section{background:rgba(255,255,255,.07);border-radius:16px;padding:16px;margin:14px 0}.ids{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}.ids span{font:700 12px system-ui;padding:3px 6px;border-radius:6px;background:rgba(255,255,255,.1);color:#a9b2d8}.ids span.y{background:#1f9d55;color:#fff}a{color:#3ef0a8}.btn{display:inline-block;background:#ffcc4d;color:#241800;padding:8px 14px;border-radius:10px;font-weight:800;text-decoration:none}.warn{background:#5a1422;padding:12px 14px;border-radius:12px;font-weight:700}.ok{background:#123f2a;padding:12px 14px;border-radius:12px}code{word-break:break-all;font-size:13px}.link{color:#a9b2d8;font-size:14px}</style>
+<h1>Voice Booth inbox</h1>${STORE.persistent ? '<p class="ok">Storage: permanent disk. Takes survive restarts and updates.</p>' : '<p class="warn">Storage: TEMPORARY. Takes are wiped whenever the server restarts. Add a disk in Render (Settings → Disks, mount path /var/data).</p>'}
+<p>Drop a downloaded zip straight into Media Studio → Voices. Green = recorded.</p>${rows}`, 'text/html; charset=utf-8');
+}
+
+module.exports = { handleReader, handleAdmin, STORE };
