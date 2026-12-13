@@ -1,0 +1,126 @@
+// "Take tonight home": the keepsake album the family opens from the QR code at the end of the show.
+// Public page:  /keep/<KEEP_TOKEN>/          anyone with the link can look, play and save copies (no sign-in).
+// Editor page:  /admin/<ADMIN_TOKEN>/keep/   the show runner adds photos and videos, writes captions, deletes.
+// Files live on the persistent disk (DATA_DIR/keep). The family names on the page (awards, cast, the line under the
+// title) are not in this public repo: they are uploaded once to info.json through the editor API.
+'use strict';
+const fs = require('fs'), path = require('path'), os = require('os'), crypto = require('crypto');
+
+const ROOT = (() => {
+  const want = process.env.DATA_DIR || '/var/data';
+  try { const d = path.join(want, 'keep'); fs.mkdirSync(path.join(d, 'files'), { recursive: true }); fs.accessSync(d, fs.constants.W_OK); return { dir: d, persistent: true }; }
+  catch (e) { const d = path.join(os.tmpdir(), 'keep'); fs.mkdirSync(path.join(d, 'files'), { recursive: true }); return { dir: d, persistent: false }; }
+})();
+const FILES = path.join(ROOT.dir, 'files'), DB = path.join(ROOT.dir, 'items.json'), INFO = path.join(ROOT.dir, 'info.json');
+const PAGE = fs.readFileSync(path.join(__dirname, 'public', 'keep.html'), 'utf8');
+const MAX_FILE = 400 * 1048576, KEEP_FREE = 60 * 1048576, MAX_ITEMS = 600;
+const CRC = new Int32Array(256).map((_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; return c; });
+const crcUpd = (c, b) => { for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return c; };
+
+const readJson = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return d; } };
+const writeJson = (f, o) => { const t = f + '.tmp' + process.pid; fs.writeFileSync(t, JSON.stringify(o)); fs.renameSync(t, f); };
+let items = readJson(DB, []);
+const save = () => writeJson(DB, items);
+const info = () => readJson(INFO, { awards: [], cast: [], tagline: '' });
+const pub = m => ({ id: m.id, kind: m.kind, w: m.w, h: m.h, caption: m.caption, taken: m.taken, added: m.added, size: m.size, ext: m.ext, thumb: !!m.thumb, file: !!m.file });
+const ordered = () => items.filter(m => m.file).sort((a, b) => (a.taken || 0) - (b.taken || 0) || (a.added || 0) - (b.added || 0));
+const space = () => { try { const s = fs.statfsSync(ROOT.dir); return { free: s.bavail * s.bsize, total: s.blocks * s.bsize }; } catch (e) { return { free: 0, total: 0 }; } };
+const used = () => items.reduce((n, m) => n + (m.size || 0) + (m.tsize || 0), 0);
+console.log(`keepsake album storage: ${ROOT.dir} (${ROOT.persistent ? 'PERMANENT disk' : 'TEMPORARY'}), ${items.length} items`);
+
+const H = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-robots-tag': 'noindex' };
+function json(res, code, o){ res.writeHead(code, { ...H, 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(o)); }
+const TYPES = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', m4v: 'video/mp4' };
+const safeName = s => String(s || '').replace(/[^\w.\- ]+/g, '').slice(0, 80) || 'file';
+
+function serveFile(req, res, file, type, dl){
+  let st; try { st = fs.statSync(file); } catch (e) { return json(res, 404, { error: 'missing' }); }
+  const h = { ...H, 'content-type': type, 'accept-ranges': 'bytes', 'cache-control': 'private, max-age=86400' };
+  if (dl) h['content-disposition'] = `attachment; filename="${dl}"`;
+  const r = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+  if (r && (r[1] || r[2])) {
+    let a = r[1] ? +r[1] : Math.max(0, st.size - +r[2]), b = r[1] && r[2] ? Math.min(+r[2], st.size - 1) : st.size - 1;
+    if (a >= st.size || a > b) { res.writeHead(416, { ...H, 'content-range': `bytes */${st.size}` }); return res.end(); }
+    res.writeHead(206, { ...h, 'content-range': `bytes ${a}-${b}/${st.size}`, 'content-length': b - a + 1 });
+    return req.method === 'HEAD' ? res.end() : fs.createReadStream(file, { start: a, end: b }).pipe(res);
+  }
+  res.writeHead(200, { ...h, 'content-length': st.size });
+  return req.method === 'HEAD' ? res.end() : fs.createReadStream(file).pipe(res);
+}
+
+// Stream a body to disk with a size cap; resolves {size, crc}.
+function receive(req, dest, cap){
+  return new Promise((resolve, reject) => {
+    const t = dest + '.part'; const out = fs.createWriteStream(t); let size = 0, crc = 0xFFFFFFFF, dead = false;
+    const fail = e => { if (dead) return; dead = true; out.destroy(); fs.rm(t, { force: true }, () => {}); reject(e); };
+    req.on('data', b => { size += b.length; if (size > cap) { req.pause(); return fail(new Error('too big')); } crc = crcUpd(crc, b); if (!out.write(b)) { req.pause(); out.once('drain', () => req.resume()); } });
+    req.on('end', () => { if (dead) return; out.end(() => { try { fs.renameSync(t, dest); resolve({ size, crc: (crc ^ 0xFFFFFFFF) >>> 0 }); } catch (e) { fail(e); } }); });
+    req.on('error', fail); req.on('aborted', () => fail(new Error('aborted'))); out.on('error', fail);
+  });
+}
+
+// One zip of everything, streamed (stored, no compression: photos and videos are already compressed).
+function zipAll(res){
+  const list = ordered(); const parts = []; let off = 0; const cen = [];
+  const dosTime = d => ({ t: (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), d: ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate() });
+  list.forEach((m, i) => {
+    const name = Buffer.from(`Christmas-2026-${String(i + 1).padStart(3, '0')}.${m.ext}`), dt = dosTime(new Date(m.taken || m.added || Date.now()));
+    const h = Buffer.alloc(30); h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(20, 4); h.writeUInt16LE(0x0800, 6); h.writeUInt16LE(dt.t, 10); h.writeUInt16LE(dt.d, 12); h.writeUInt32LE(m.crc >>> 0, 14); h.writeUInt32LE(m.size, 18); h.writeUInt32LE(m.size, 22); h.writeUInt16LE(name.length, 26);
+    const c = Buffer.alloc(46); c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(20, 4); c.writeUInt16LE(20, 6); c.writeUInt16LE(0x0800, 8); c.writeUInt16LE(dt.t, 12); c.writeUInt16LE(dt.d, 14); c.writeUInt32LE(m.crc >>> 0, 16); c.writeUInt32LE(m.size, 20); c.writeUInt32LE(m.size, 24); c.writeUInt16LE(name.length, 28); c.writeUInt32LE(off, 42);
+    parts.push({ head: Buffer.concat([h, name]), file: path.join(FILES, m.file) }); cen.push(Buffer.concat([c, name])); off += 30 + name.length + m.size;
+  });
+  const cd = Buffer.concat(cen); const end = Buffer.alloc(22); end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(list.length, 8); end.writeUInt16LE(list.length, 10); end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(off, 16);
+  res.writeHead(200, { ...H, 'content-type': 'application/zip', 'content-length': off + cd.length + 22, 'content-disposition': `attachment; filename="Christmas-2026-${list.length}-memories.zip"`, 'cache-control': 'no-store' });
+  let i = 0; const next = () => { if (i >= parts.length) { res.write(cd); return res.end(end); } const p = parts[i++]; res.write(p.head); const s = fs.createReadStream(p.file); s.on('error', () => res.destroy()); s.pipe(res, { end: false }); s.on('end', next); };
+  next();
+}
+
+function page(res, editor, base){
+  const data = { editor, base, info: info(), items: ordered().map(pub) };
+  res.writeHead(200, { ...H, 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+  res.end(PAGE.replace('/*__KEEP__*/', () => 'const KEEP = ' + JSON.stringify(data).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, c => '\\u' + c.charCodeAt(0).toString(16)) + ';'));
+}
+
+// sub = path parts after the page root; editor = true for the admin route.
+async function handle(req, res, sub, editor, base){
+  const [a, b, c] = sub; const m = (b && items.find(x => x.id === b)) || null;
+  if (!a && req.method === 'GET') return page(res, editor, base);
+  if (a === 'list' && req.method === 'GET') return json(res, 200, { items: ordered().map(pub), ...(editor ? { space: space(), used: used(), persistent: ROOT.persistent } : {}) });
+  if (a === 'all.zip' && req.method === 'GET') return zipAll(res);
+  if ((a === 'f' || a === 't') && (req.method === 'GET' || req.method === 'HEAD')) {
+    if (!m) return json(res, 404, { error: 'missing' });
+    if (a === 't') return m.thumb ? serveFile(req, res, path.join(FILES, m.thumb), 'image/jpeg') : json(res, 404, { error: 'no thumb' });
+    const n = ordered().indexOf(m) + 1;
+    return serveFile(req, res, path.join(FILES, m.file), TYPES[m.ext] || 'application/octet-stream', u_dl(req) ? `Christmas-2026-${String(n).padStart(3, '0')}.${m.ext}` : '');
+  }
+  if (!editor) return json(res, 404, { error: 'not found' });
+  // ---------- editor only ----------
+  if (a === 'info' && req.method === 'PUT') { const body = await readBody(req, 200000); const o = JSON.parse(body);
+    const pairs = x => (Array.isArray(x) ? x : []).slice(0, 40).map(p => [String(p[0] || '').slice(0, 140), String(p[1] || '').slice(0, 200)]);
+    writeJson(INFO, { awards: pairs(o.awards), cast: pairs(o.cast), tagline: String(o.tagline || '').slice(0, 300), empty: String(o.empty || '').slice(0, 400) }); return json(res, 200, { ok: true }); }
+  if (a === 'item' && !b && req.method === 'PUT') {
+    const u = new URL(req.url, 'http://x'); const ext = String(u.searchParams.get('ext') || '').toLowerCase();
+    if (!TYPES[ext]) return json(res, 415, { error: 'type' });
+    if (items.length >= MAX_ITEMS) return json(res, 507, { error: 'full' });
+    const len = +req.headers['content-length'] || 0; const sp = space();
+    if (len > MAX_FILE) return json(res, 413, { error: 'too big' });
+    if (sp.total && len + KEEP_FREE > sp.free) return json(res, 507, { error: 'disk full' });
+    const id = 'm' + Date.now().toString(36) + crypto.randomBytes(3).toString('hex'); const file = id + '.' + ext;
+    try { const r = await receive(req, path.join(FILES, file), MAX_FILE);
+      const num = k => Math.max(0, Math.min(1e13, +u.searchParams.get(k) || 0));
+      const it = { id, file, ext, kind: TYPES[ext].startsWith('video') ? 'video' : 'image', size: r.size, crc: r.crc, w: num('w'), h: num('h'), taken: num('taken') || Date.now(), added: Date.now(), caption: '', name: safeName(u.searchParams.get('name')) };
+      items.push(it); save(); return json(res, 200, { ok: true, item: pub(it) });
+    } catch (e) { return json(res, e.message === 'too big' ? 413 : 500, { error: e.message }); }
+  }
+  if (a === 'item' && m && c === 'thumb' && req.method === 'PUT') {
+    try { const t = m.id + '-t.jpg'; const r = await receive(req, path.join(FILES, t), 4 * 1048576); m.thumb = t; m.tsize = r.size; save(); return json(res, 200, { ok: true }); }
+    catch (e) { return json(res, 413, { error: e.message }); }
+  }
+  if (a === 'item' && m && req.method === 'PATCH') { const o = JSON.parse(await readBody(req, 4000)); if (typeof o.caption === 'string') m.caption = o.caption.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 140); save(); return json(res, 200, { ok: true, item: pub(m) }); }
+  if (a === 'item' && m && req.method === 'DELETE') { items = items.filter(x => x !== m); save(); for (const f of [m.file, m.thumb]) if (f) fs.rm(path.join(FILES, f), { force: true }, () => {}); return json(res, 200, { ok: true }); }
+  return json(res, 404, { error: 'not found' });
+}
+const u_dl = req => /[?&]dl=1(?:&|$)/.test(req.url);
+function readBody(req, cap){ return new Promise((ok, no) => { let s = ''; req.setEncoding('utf8'); req.on('data', d => { s += d; if (s.length > cap) { no(new Error('too big')); req.destroy(); } }); req.on('end', () => ok(s)); req.on('error', no); }); }
+
+module.exports = { handle, ROOT, count: () => ordered().length };
