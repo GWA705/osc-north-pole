@@ -25,6 +25,16 @@ const info = () => readJson(INFO, { awards: [], cast: [], tagline: '' });
 const pub = m => ({ id: m.id, kind: m.kind, w: m.w, h: m.h, caption: m.caption, taken: m.taken, added: m.added, size: m.size, ext: m.ext, thumb: !!m.thumb, file: !!m.file });
 const ordered = () => items.filter(m => m.file).sort((a, b) => (a.taken || 0) - (b.taken || 0) || (a.added || 0) - (b.added || 0));
 const space = () => { try { const s = fs.statfsSync(ROOT.dir); return { free: s.bavail * s.bsize, total: s.blocks * s.bsize }; } catch (e) { return { free: 0, total: 0 }; } };
+// What is using the server disk: the album, the show (photos, videos, voices) and the Voice Booth takes.
+function dirSize(d){ let n = 0; try { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); n += e.isDirectory() ? dirSize(f) : (() => { try { return fs.statSync(f).size; } catch (x) { return 0; } })(); } } catch (e) {} return n; }
+let diskCache = null;
+function disk(){
+  if (diskCache && Date.now() - diskCache.at < 10000) return diskCache.v;
+  const sp = space(), base = path.dirname(ROOT.dir);
+  const parts = { album: dirSize(ROOT.dir), show: dirSize(path.join(base, 'show')), booth: dirSize(path.join(base, 'voice-booth')) };
+  const usedAll = Math.max(0, sp.total - sp.free); parts.other = Math.max(0, usedAll - parts.album - parts.show - parts.booth);
+  const v = { total: sp.total, free: sp.free, used: usedAll, parts, persistent: ROOT.persistent }; diskCache = { at: Date.now(), v }; return v;
+}
 const used = () => items.reduce((n, m) => n + (m.size || 0) + (m.tsize || 0), 0);
 console.log(`keepsake album storage: ${ROOT.dir} (${ROOT.persistent ? 'PERMANENT disk' : 'TEMPORARY'}), ${items.length} items`);
 
@@ -85,7 +95,7 @@ function page(res, editor, base){
 async function handle(req, res, sub, editor, base){
   const [a, b, c] = sub; const m = (b && items.find(x => x.id === b)) || null;
   if (!a && req.method === 'GET') return page(res, editor, base);
-  if (a === 'list' && req.method === 'GET') return json(res, 200, { items: ordered().map(pub), ...(editor ? { space: space(), used: used(), persistent: ROOT.persistent } : {}) });
+  if (a === 'list' && req.method === 'GET') return json(res, 200, { items: ordered().map(pub), ...(editor ? { space: space(), used: used(), persistent: ROOT.persistent, disk: disk() } : {}) });
   if (a === 'all.zip' && req.method === 'GET') return zipAll(res);
   if ((a === 'f' || a === 't') && (req.method === 'GET' || req.method === 'HEAD')) {
     if (!m) return json(res, 404, { error: 'missing' });
@@ -109,18 +119,18 @@ async function handle(req, res, sub, editor, base){
     try { const r = await receive(req, path.join(FILES, file), MAX_FILE);
       const num = k => Math.max(0, Math.min(1e13, +u.searchParams.get(k) || 0));
       const it = { id, file, ext, kind: TYPES[ext].startsWith('video') ? 'video' : 'image', size: r.size, crc: r.crc, w: num('w'), h: num('h'), taken: num('taken') || Date.now(), added: Date.now(), caption: '', name: safeName(u.searchParams.get('name')) };
-      items.push(it); save(); return json(res, 200, { ok: true, item: pub(it) });
+      items.push(it); save(); diskCache = null; return json(res, 200, { ok: true, item: pub(it) });
     } catch (e) { return json(res, e.message === 'too big' ? 413 : 500, { error: e.message }); }
   }
   if (a === 'item' && m && c === 'thumb' && req.method === 'PUT') {
-    try { const t = m.id + '-t.jpg'; const r = await receive(req, path.join(FILES, t), 4 * 1048576); m.thumb = t; m.tsize = r.size; save(); return json(res, 200, { ok: true }); }
+    try { const t = m.id + '-t.jpg'; const r = await receive(req, path.join(FILES, t), 4 * 1048576); m.thumb = t; m.tsize = r.size; save(); diskCache = null; return json(res, 200, { ok: true }); }
     catch (e) { return json(res, 413, { error: e.message }); }
   }
   if (a === 'item' && m && req.method === 'PATCH') { const o = JSON.parse(await readBody(req, 4000)); if (typeof o.caption === 'string') m.caption = o.caption.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 140); save(); return json(res, 200, { ok: true, item: pub(m) }); }
-  if (a === 'item' && m && req.method === 'DELETE') { items = items.filter(x => x !== m); save(); for (const f of [m.file, m.thumb]) if (f) fs.rm(path.join(FILES, f), { force: true }, () => {}); return json(res, 200, { ok: true }); }
+  if (a === 'item' && m && req.method === 'DELETE') { items = items.filter(x => x !== m); save(); diskCache = null; for (const f of [m.file, m.thumb]) if (f) fs.rm(path.join(FILES, f), { force: true }, () => {}); return json(res, 200, { ok: true }); }
   return json(res, 404, { error: 'not found' });
 }
 const u_dl = req => /[?&]dl=1(?:&|$)/.test(req.url);
 function readBody(req, cap){ return new Promise((ok, no) => { let s = ''; req.setEncoding('utf8'); req.on('data', d => { s += d; if (s.length > cap) { no(new Error('too big')); req.destroy(); } }); req.on('end', () => ok(s)); req.on('error', no); }); }
 
-module.exports = { handle, ROOT, count: () => ordered().length };
+module.exports = { handle, ROOT, disk, count: () => ordered().length };

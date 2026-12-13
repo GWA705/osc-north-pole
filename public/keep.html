@@ -78,7 +78,13 @@ footer p{margin:4px 0}
 @media(prefers-reduced-motion:reduce){.sleigh{animation:none!important}.tile img{transition:none}}
 .tile .ph{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(160deg,#2b3a8a,#121a50);color:var(--gold);font:400 44px "Lilita One",sans-serif}
 .head .btn{min-height:40px;padding:8px 16px;font-size:14px;text-decoration:none}
-.space{color:var(--soft);font-size:13px;font-weight:800;flex:1 1 100%}
+.shrink{flex:1 1 100%;display:flex;gap:10px;align-items:flex-start;color:var(--soft);font-size:14px;cursor:pointer}.shrink b{color:var(--ink)}
+.shrink input{width:20px;height:20px;margin:1px 0 0;accent-color:var(--gold);flex:none}
+.disk{flex:1 1 100%;border-top:1px solid var(--line);padding-top:12px;margin-top:2px}
+.dhead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;font-size:15px}.dhead span{color:var(--soft);font-weight:800}
+.dbar{display:flex;height:14px;border-radius:7px;background:#1a2366;overflow:hidden;margin:8px 0}.dbar i{display:block;height:100%;min-width:2px}.dbar i+i{box-shadow:-1px 0 0 var(--panel)}
+.dleg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;font-weight:800;color:var(--soft)}.dleg span{display:inline-flex;align-items:center;gap:6px}.dleg i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.dwarn{margin:10px 0 0;padding:10px 12px;border-radius:10px;background:#5a1422;color:#fff;font-weight:800;font-size:14px}.dwarn.mid{background:#4a3a0c}
 .tile .play{bottom:auto;top:8px}
 #lb a.btn{text-decoration:none;display:inline-flex;align-items:center}
 #lb .hint{flex:1 1 100%;text-align:center;color:var(--soft);font-size:13px;font-weight:800;margin:0}
@@ -127,8 +133,13 @@ footer p{margin:4px 0}
       <p>Only you see this bar. Add photos and videos from the night (photos, and videos up to 400 MB each). Everyone with the family link sees them straight away.</p>
       <label class="btn gold" for="files">＋ Add photos and videos</label>
       <input type="file" id="files" accept="image/*,video/*" multiple hidden>
-      <span class="space" id="space"></span>
-      <div class="meter" id="meter" hidden><i></i></div>
+      <label class="shrink"><input type="checkbox" id="shrink" checked> <span><b>Shrink photos to save space</b> (recommended). Still sharp full screen and prints well up to 8×10. Videos are kept as they are.</span></label>
+      <div class="disk" id="disk" hidden>
+        <div class="dhead"><b id="dtitle"></b><span id="dpct"></span></div>
+        <div class="dbar" id="dbar" role="img"></div>
+        <div class="dleg" id="dleg"></div>
+        <p class="dwarn" id="dwarn" hidden></p>
+      </div>
     </div>
     <div id="grid" class="grid" aria-live="polite"></div>
     <div id="empty" class="empty">
@@ -199,9 +210,21 @@ async function refresh(){
     if (EDIT && d.space) spaceNote(d); status(''); }
   catch (e) { if (!items.length) status('The album could not load just now. Try again in a minute.'); }
 }
-function spaceNote(d){ const s = d.space; if (!s.total) return; const pct = Math.min(100, (1 - s.free / s.total) * 100);
-  $('meter').hidden = false; $('meter').firstElementChild.style.width = pct.toFixed(1) + '%';
-  $('space').textContent = `${items.length} in the album · ${mb(d.used)} used by the album · ${mb(s.free)} free on the server disk${d.persistent ? '' : ' · WARNING: temporary storage'}`; }
+let FREE = Infinity;
+function spaceNote(d){ const k = d.disk; if (!k || !k.total) return; FREE = k.free; $('disk').hidden = false;
+  const pct = Math.min(100, k.used / k.total * 100);
+  $('dtitle').textContent = `Server storage: ${mb(k.used)} of ${mb(k.total)} used`;
+  $('dpct').textContent = `${mb(k.free)} free (${Math.round(100 - pct)}%)`;
+  const segs = [['This album', k.parts.album, 'var(--gold)'], ['Show photos, videos & voices', k.parts.show, 'var(--green)'], ['Voice Booth recordings', k.parts.booth, '#8f7bff'], ['System', k.parts.other, '#5d6699']];
+  $('dbar').innerHTML = segs.filter(x => x[1] > 0).map(([n, v, c]) => `<i style="width:${(v / k.total * 100).toFixed(2)}%;background:${c}" title="${esc(n)}: ${mb(v)}"></i>`).join('');
+  $('dbar').setAttribute('aria-label', `${Math.round(pct)}% of the server disk used`);
+  $('dleg').innerHTML = segs.map(([n, v, c]) => `<span><i style="background:${c}"></i>${esc(n)} ${v ? mb(v) : '0 MB'}</span>`).join('') + `<span><i style="background:#1a2366;border:1px solid var(--line)"></i>Free ${mb(k.free)}</span>`;
+  const w = $('dwarn'); w.className = 'dwarn';
+  if (k.free < 200 * 1048576) { w.hidden = false; w.textContent = `Almost full: about ${mb(k.free)} left. Make the disk bigger in Render (your service → Disks → raise the size). Nothing saved is lost.`; }
+  else if (pct > 70) { w.hidden = false; w.className = 'dwarn mid'; w.textContent = `Getting full. Long videos take the most room (about 100 to 300 MB a minute from an iPhone). A bigger disk in Render fixes it.`; }
+  else w.hidden = true;
+  if (!d.persistent) { w.hidden = false; w.textContent = 'Warning: temporary storage. Files are lost when the server restarts.'; }
+}
 setInterval(() => { if (!document.hidden) refresh(); }, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 
@@ -221,8 +244,12 @@ function put(url, body, onp){ return new Promise((ok, no) => { const x = new XML
 const VEXT = {'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm', 'video/x-m4v': 'm4v'};
 if (EDIT) {
   $('tools').hidden = false;
+  try { if (localStorage.getItem('keep-shrink') === '0') $('shrink').checked = false; } catch (e) {}
+  $('shrink').addEventListener('change', () => { try { localStorage.setItem('keep-shrink', $('shrink').checked ? '1' : '0'); } catch (e) {} });
   $('files').addEventListener('change', async e => { const files = [...e.target.files]; e.target.value = ''; if (!files.length) return;
-    let ok = 0; const fails = [];
+    const want = files.reduce((n, f) => n + f.size, 0);
+    if (want > FREE - 80 * 1048576 && !confirm(`These files add up to ${mb(want)} and the server has about ${mb(FREE)} free. Some may not fit. Try anyway?`)) return;
+    const shrink = $('shrink').checked; let ok = 0, saved = 0; const fails = [];
     for (const [n, f] of files.entries()) {
       const label = `Adding ${n + 1} of ${files.length}: ${f.name}`; status(label);
       try {
@@ -231,7 +258,11 @@ if (EDIT) {
         else { let bmp; try { bmp = await createImageBitmap(f, {imageOrientation: 'from-image'}); } catch (x) { throw new Error(/hei[cf]/i.test(f.name + f.type) ? 'iPhone HEIC photo: open it in Photos and export it as JPEG first' : 'not a photo this browser can read'); }
           w = bmp.width; h = bmp.height; thumb = await toJpeg(bmp, 900, .82);
           const m = (f.type.match(/^image\/(jpeg|png|webp|gif)$/) || [])[1];
-          if (f.size > 30 * 1048576 || !m) { main = await toJpeg(bmp, 3200, .9); ext = 'jpg'; } else ext = m === 'jpeg' ? 'jpg' : m;
+          if (!m || f.size > 30 * 1048576) { main = await toJpeg(bmp, shrink ? 3000 : 4800, shrink ? .86 : .92); ext = 'jpg'; }
+          else if (shrink && m !== 'gif') { const small = await toJpeg(bmp, 3000, .86); if (small && small.size < f.size * .9) { main = small; ext = 'jpg'; } else ext = m === 'jpeg' ? 'jpg' : m; }
+          else ext = m === 'jpeg' ? 'jpg' : m;
+          if (main !== f) saved += Math.max(0, f.size - main.size);
+          if (main !== f) { const k = Math.min(1, (shrink ? 3000 : 4800) / Math.max(w, h)); w = Math.round(w * k); h = Math.round(h * k); }
           bmp.close && bmp.close(); }
         const q = new URLSearchParams({ext, w, h, taken: f.lastModified || Date.now(), name: f.name.slice(0, 80)});
         const d = await put('item?' + q, main, p => status(`${label} · ${Math.round(p * 100)}%`));
@@ -239,7 +270,7 @@ if (EDIT) {
         ok++; await refresh(); status(label + ' · done');
       } catch (x) { fails.push(`${f.name} (${(x && x.message) || 'could not add'})`); }
     }
-    await refresh(); status(`${ok} added.${fails.length ? ' Not added: ' + fails.join('; ') + '.' : ''}`); });
+    await refresh(); status(`${ok} added.${saved > 1048576 ? ` Shrinking saved ${mb(saved)}.` : ''}${fails.length ? ' Not added: ' + fails.join('; ') + '.' : ''}`); });
 }
 
 // ---------- viewer ----------
