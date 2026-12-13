@@ -117,8 +117,9 @@ async function restoreFrom(o){
 setInterval(() => { if (IDS.some(id => MEM[id] && !UP[id])) pushAll(); }, 30000);
 addEventListener('online', pushAll);
 const cloudLine = () => { const n = IDS.filter(i => MEM[i]).length, u = IDS.filter(i => MEM[i] && UP[i]).length; if (!n) return '';
-  if (cloudOk === false && u < n) return `<div class="cloud off">⚠ No internet right now. ${n - u} take${n - u === 1 ? '' : 's'} waiting to upload; they're safe on this phone.</div>`;
-  return u === n ? `<div class="cloud ok">✓ All ${n} safely saved at the North Pole${cloudPersistent ? '' : ' (temporary)'}</div>` : `<div class="cloud">Saving to the North Pole… ${u} of ${n}</div>`; };
+  if (cloudOk === false && u < n) return `<div class="cloud off">⚠ Can't reach the North Pole right now. ${n - u} line${n - u === 1 ? '' : 's'} waiting; they're safe on this phone and will go to Sean on their own.</div>`;
+  if (u === n && doneCount() >= NEED.length) return `<div class="okmsg" style="text-align:center">🎉 All done! Sean has every line. You can close this page.</div>`;
+  return u === n ? `<div class="cloud ok">✓ ${n} line${n === 1 ? '' : 's'} sent to Sean automatically</div>` : `<div class="cloud">Saving to the North Pole… ${u} of ${n}</div>`; };
 
 async function loadTakes(){ try { for (const id of IDS) { const b = await idb('readonly', s => s.get(keyOf(id))); if (b) MEM[id] = b; } } catch (e) { persist = false; } }
 
@@ -214,9 +215,10 @@ function micHelp(){
 function doneCount(){ return NEED.filter(id => MEM[id]).length; }
 function render(){
   const app = $('app'), id = IDS[cur], L = REC.lines[id], have = !!MEM[id], n = doneCount();
-  $('dock').hidden = !started || !IDS.some(i => MEM[i]);
+  // Takes go to Sean automatically. The send-a-file button only appears as a backup when the server can't be reached.
+  $('dock').hidden = !started || !IDS.some(i => MEM[i] && !UP[i]) || cloudOk !== false;
   const allUp = IDS.filter(i => MEM[i]).every(i => UP[i]);
-  $('send').textContent = allUp && cloudPersistent ? (n >= NEED.length ? 'All done! Sean already has them ✓' : 'Sean gets these automatically ✓ (tap to send a copy)') : n >= NEED.length ? 'All done! Send my recordings to Sean' : `Send what I have so far (${IDS.filter(i => MEM[i]).length})`;
+  $('send').textContent = allUp && cloudPersistent ? (n >= NEED.length ? 'Sean already has them ✓' : 'Sean already has them ✓') : 'Internet trouble? Send Sean a file instead';
   if (!started) {
     app.innerHTML = `<small>North Pole Voice Booth</small><h1>${esc(REC.title)}</h1><p>${esc(REC.intro)}</p>
     <div class="card"><h2>How it works</h2><ol class="how">
@@ -225,10 +227,10 @@ function render(){
       <li><b>Tap the red button, say the line, tap it again.</b> It plays back so you can hear it.</li>
       <li><b>Over the top is perfect.</b> Smile while you talk. This is for kids.</li>
       <li>Lines in <i>(red italics)</i> tell you how to say it. Don't read them out.</li>
-      <li>Everything saves on this phone as you go. Stop any time and come back to this same link.</li>
-      <li>When you're done, tap <b>Send my recordings to Sean</b> and text or email him the file.</li>
+      <li><b>Nothing to send.</b> Each line goes straight to Sean the moment you record it.</li>
+      <li>Stop any time and come back to this same link. Your lines will still be there.</li>
     </ol></div>
-    <p>${NEED.length} lines${IDS.length > NEED.length ? ` (plus ${IDS.length - NEED.length} with a blank Sean fills in later)` : ''}. About ${Math.max(5, Math.round(IDS.length * 0.35))} minutes.${REC.due ? ` Please send by <b style="color:var(--gold)">${esc(REC.due)}</b>.` : ''}</p>
+    <p>${NEED.length} lines${IDS.length > NEED.length ? ` (plus ${IDS.length - NEED.length} with a blank Sean fills in later)` : ''}. About ${Math.max(5, Math.round(IDS.length * 0.35))} minutes.${REC.due ? ` Please finish by <b style="color:var(--gold)">${esc(REC.due)}</b>.` : ''}</p>
     ${restoreOffer ? `<div class="okmsg">We found ${restoreOffer.ids.length} recording${restoreOffer.ids.length === 1 ? '' : 's'} you already made with this link. <button type="button" class="btn" id="restore" style="margin-top:10px">Bring them back</button><button type="button" class="link" id="norestore" style="all:unset;display:block;margin-top:8px;text-decoration:underline;cursor:pointer">No thanks, start fresh</button></div>` : ''}
     ${micErr ? micHelp() : ''}
     ${msg ? `<div class="warn" role="alert">${esc(msg)}</div>` : ''}
