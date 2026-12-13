@@ -19,6 +19,7 @@ let REC = {};
 try { if (process.env.REC_LINES) REC = JSON.parse(require('zlib').gunzipSync(Buffer.from(process.env.REC_LINES, 'base64')).toString('utf8')).groups || {}; } catch (e) { console.error('REC_LINES unreadable'); }
 const VS = require('./voicestore');
 const ADMIN_TOKEN = crypto.createHash('sha256').update('admin:' + HOST_KEY).digest('hex').slice(0, 16);
+const SHOW = require('./showstore')(VS, REC);
 const recPage = g => REC_PAGE.replace('/*__REC__*/', () => 'const REC = ' + JSON.stringify(g).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, c => '\\u' + c.charCodeAt(0).toString(16)) + ';');
 
 const game = { host: null, players: new Map(), mode: { mode: 'wait' }, scans: new Map(), teams: [] };
@@ -37,6 +38,7 @@ const server = http.createServer((req, res) => {
   const rr = u.pathname.match(/^\/rec\/([0-9a-f]{10})\/([a-z]{1,12})\/(?:sync|take\/[A-Z]\d{1,2})$/);
   if (rr && rr[1] === REC_TOKEN && Object.prototype.hasOwnProperty.call(REC, rr[2])) { try { return VS.handleReader(req, res, u, rr[2], REC[rr[2]].lines); } catch (e) { console.error(e); res.writeHead(500); return res.end('error'); } }
   const ar = u.pathname.match(/^\/admin\/([0-9a-f]{16})(?:\/|$)/);
+  if (ar && ar[1] === ADMIN_TOKEN) { const sub = u.pathname.split('/').slice(3); if (['show', 'show-html', 'f', 'api'].includes(sub[0])) return SHOW(req, res, sub, `/admin/${ADMIN_TOKEN}/`).catch(e => { console.error(e.message); if (!res.headersSent) { res.writeHead(e.message === 'too big' ? 413 : 500, { 'content-type': 'application/json' }); res.end(JSON.stringify({ error: e.message })); } }); }
   if (ar && ar[1] === ADMIN_TOKEN && req.method === 'GET') { const base = 'https://' + String(req.headers.host || '').replace(/[^a-z0-9.:-]/gi, ''); const links = {}; for (const g of Object.keys(REC)) links[g] = `${base}/rec/${REC_TOKEN}/${g}`; try { return VS.handleAdmin(req, res, u, REC, links); } catch (e) { console.error(e); res.writeHead(500); return res.end('error'); } }
   const rm = u.pathname.match(/^\/rec\/([0-9a-f]{10})\/([a-z]{1,12})$/);
   if (rm && rm[1] === REC_TOKEN && Object.prototype.hasOwnProperty.call(REC, rm[2])) {

@@ -97,10 +97,10 @@ function handleAdmin(req, res, u, REC, links){
       <p><a class="btn" href="${esc(g)}.zip">Download ${esc(g)} zip (newest take of each line)</a> <a href="${esc(g)}-every-take.zip">every take from every phone</a></p>
       <p class="link">Reader link: <code>${esc(links[g])}</code></p></section>`;
   }).join('');
-  send(res, 200, `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Voice Booth inbox</title>
+  send(res, 200, `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>North Pole HQ</title>
 <style>body{font:16px/1.45 system-ui,sans-serif;background:#0a0f30;color:#eef2ff;margin:0;padding:20px;max-width:760px;margin:auto}h1{margin:0 0 6px}h2{margin:0 0 4px;color:#ffcc4d}section{background:rgba(255,255,255,.07);border-radius:16px;padding:16px;margin:14px 0}.ids{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}.ids span{font:700 12px system-ui;padding:3px 6px;border-radius:6px;background:rgba(255,255,255,.1);color:#a9b2d8}.ids span.y{background:#1f9d55;color:#fff}a{color:#3ef0a8}.btn{display:inline-block;background:#ffcc4d;color:#241800;padding:8px 14px;border-radius:10px;font-weight:800;text-decoration:none}.warn{background:#5a1422;padding:12px 14px;border-radius:12px;font-weight:700}.ok{background:#123f2a;padding:12px 14px;border-radius:12px}code{word-break:break-all;font-size:13px}.link{color:#a9b2d8;font-size:14px}</style>
-<h1>Voice Booth inbox</h1>${STORE.persistent ? '<p class="ok">Storage: permanent disk. Takes survive restarts and updates.</p>' : '<p class="warn">Storage: TEMPORARY. Takes are wiped whenever the server restarts. Add a disk in Render (Settings → Disks, mount path /var/data).</p>'}
-<p>Drop a downloaded zip straight into Media Studio → Voices. Green = recorded.</p>${rows}`, 'text/html; charset=utf-8');
+<h1>North Pole HQ</h1><p><a class="btn" href="show/">▶ Open the show</a> <span style="color:#a9b2d8">(on the laptop, in Chrome)</span></p><h2 style="margin-top:18px">Voice Booth inbox</h2>${STORE.persistent ? '<p class="ok">Storage: permanent disk. Takes survive restarts and updates.</p>' : '<p class="warn">Storage: TEMPORARY. Takes are wiped whenever the server restarts. Add a disk in Render (Settings → Disks, mount path /var/data).</p>'}
+<p>Recordings appear in the show's Media Studio by themselves. Green = recorded. The zips are a spare copy.</p>${rows}`, 'text/html; charset=utf-8');
 }
 
-module.exports = { handleReader, handleAdmin, STORE };
+module.exports = { handleReader, handleAdmin, STORE, list };

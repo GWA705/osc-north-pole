@@ -1,0 +1,104 @@
+// The show itself, hosted on this server at Sean's private link: /admin/<token>/show/
+// The show page (it holds family names and the host key) is not in this repo: it is uploaded to the disk with
+// PUT /admin/<token>/show-html. Photos, videos, voices and answers saved in Media Studio live on the same disk, and
+// Voice Booth takes show up in Media Studio by themselves.
+'use strict';
+const fs = require('fs'), path = require('path'), crypto = require('crypto');
+
+const MAX_FILE = 300 * 1024 * 1024, MAX_HTML = 25 * 1024 * 1024;
+const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/heic': 'heic', 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/aac': 'aac', 'audio/mpeg': 'mp3', 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/webm': 'webm', 'audio/ogg': 'ogg' };
+const TYPE = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', heic: 'image/heic', mp4: 'video/mp4', mov: 'video/quicktime', m4a: 'audio/mp4', aac: 'audio/aac', mp3: 'audio/mpeg', wav: 'audio/wav', webm: 'video/webm', ogg: 'audio/ogg' };
+const COLLS = new Set(['media', 'voices']);
+const ID_RE = /^[A-Za-z0-9:_-]{1,40}$/;
+
+module.exports = function makeShowStore(VS, REC){
+  const ROOT = path.join(path.dirname(VS.STORE.dir), 'show');
+  for (const c of COLLS) fs.mkdirSync(path.join(ROOT, c), { recursive: true });
+  const SF = path.join(ROOT, 'state.json'), HF = path.join(ROOT, 'show.html');
+  let state = { cfg: {}, media: {}, voices: {}, hidden: {} };
+  try { state = { ...state, ...JSON.parse(fs.readFileSync(SF, 'utf8')) }; } catch (e) {}
+  const save = () => { const t = SF + '.tmp'; fs.writeFileSync(t, JSON.stringify(state)); fs.renameSync(t, SF); };
+
+  const hdr = (type, extra) => ({ 'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-robots-tag': 'noindex', ...(extra || {}) });
+  const json = (res, code, o) => { res.writeHead(code, hdr('application/json')); res.end(JSON.stringify(o)); };
+  const readBody = (req, max) => new Promise((ok, no) => { const ch = []; let n = 0; req.on('data', c => { n += c.length; if (n > max) { no(new Error('too big')); req.destroy(); } else ch.push(c); }); req.on('end', () => ok(Buffer.concat(ch))); req.on('error', no); });
+  const streamTo = (req, file, max) => new Promise((ok, no) => { const tmp = file + '.part'; const w = fs.createWriteStream(tmp); let n = 0, dead = false;
+    req.on('data', c => { n += c.length; if (n > max && !dead) { dead = true; req.unpipe(w); w.destroy(); fs.rm(tmp, () => {}); no(new Error('too big')); } });
+    req.pipe(w); w.on('finish', () => { if (dead) return; fs.renameSync(tmp, file); ok(n); }); w.on('error', e => { if (!dead) no(e); }); });
+  const rmFile = rel => { if (rel && /^(media|voices)\//.test(rel)) fs.rm(path.join(ROOT, rel), () => {}); };
+
+  // newest Voice Booth take per line, across every reader
+  function booth(){
+    const out = {};
+    for (const g of Object.keys(REC)) for (const f of VS.list(g)) if (!out[f.id] || f.mtime > out[f.id].mtime) out[f.id] = { g, ...f };
+    return out;
+  }
+  function view(){
+    const voices = { ...state.voices }, B = booth();
+    for (const [id, f] of Object.entries(B)) {
+      const cur = voices[id], t = +f.mtime;
+      if (state.hidden && state.hidden[id] >= t) continue;
+      if (!cur || (cur.fromBooth && t > cur.fromBooth)) voices[id] = { booth: true, file: `booth/${f.g}/${f.file}`, name: 'Voice Booth', status: 'check', at: t, boothAt: t };
+    }
+    return { cfg: state.cfg, media: state.media, voices, persistent: VS.STORE.persistent };
+  }
+  function serveFile(req, res, rel){
+    let abs;
+    const b = rel.match(/^booth\/([a-z]{1,12})\/([A-Z]\d{1,2}__[a-z0-9]{8,24}\.(?:m4a|webm|ogg))$/);
+    if (b) abs = path.join(VS.STORE.dir, b[1], b[2]);
+    else if (/^(media|voices)\/[A-Za-z0-9:_.-]{1,80}$/.test(rel) && !rel.includes('..')) abs = path.join(ROOT, rel);
+    if (!abs) { res.writeHead(404); return res.end(); }
+    let st; try { st = fs.statSync(abs); } catch (e) { res.writeHead(404); return res.end(); }
+    const type = TYPE[rel.split('.').pop().toLowerCase()] || 'application/octet-stream', size = st.size;
+    const base = { 'content-type': type, 'accept-ranges': 'bytes', 'cache-control': 'private, max-age=31536000, immutable', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' };
+    const m = String(req.headers.range || '').match(/^bytes=(\d*)-(\d*)$/);
+    if (m && (m[1] || m[2])) {
+      let s = m[1] ? +m[1] : size - +m[2], e = m[1] && m[2] ? +m[2] : size - 1; if (!m[1]) e = size - 1;
+      if (s >= size || s < 0 || e < s) { res.writeHead(416, { 'content-range': `bytes */${size}` }); return res.end(); }
+      e = Math.min(e, size - 1); res.writeHead(206, { ...base, 'content-range': `bytes ${s}-${e}/${size}`, 'content-length': e - s + 1 });
+      return fs.createReadStream(abs, { start: s, end: e }).pipe(res);
+    }
+    res.writeHead(200, { ...base, 'content-length': size }); fs.createReadStream(abs).pipe(res);
+  }
+
+  // sub: path parts after /admin/<token>/ ; base: '/admin/<token>/'
+  return async function handle(req, res, sub, base){
+    const M = req.method;
+    if (sub[0] === 'show' && M === 'GET') {
+      if (sub.length === 1) { res.writeHead(302, { location: base + 'show/' }); return res.end(); }
+      let html; try { html = fs.readFileSync(HF, 'utf8'); } catch (e) { res.writeHead(200, hdr('text/plain; charset=utf-8')); return res.end('The show has not been uploaded yet.'); }
+      const inj = `<script>window.__OSC_SERVER=${JSON.stringify({ base })};</script>`;
+      html = html.includes('<script id="osc-main">') ? html.replace('<script id="osc-main">', () => inj + '<script id="osc-main">') : html.replace('</head>', () => inj + '</head>');
+      res.writeHead(200, hdr('text/html; charset=utf-8')); return res.end(html);
+    }
+    if (sub[0] === 'show-html' && M === 'PUT') { const b = await readBody(req, MAX_HTML); if (!/id="osc-main"/.test(b.toString('utf8', 0, b.length))) return json(res, 400, { error: 'not the show' }); fs.writeFileSync(HF + '.tmp', b); fs.renameSync(HF + '.tmp', HF); return json(res, 200, { ok: true, bytes: b.length }); }
+    if (sub[0] === 'f' && (M === 'GET' || M === 'HEAD')) return serveFile(req, res, sub.slice(1).join('/'));
+    if (sub[0] !== 'api') return json(res, 404, { error: 'not found' });
+    if (sub[1] === 'state' && M === 'GET') return json(res, 200, view());
+    if (sub[1] === 'cfg' && M === 'PUT') { const o = JSON.parse((await readBody(req, 200000)).toString('utf8') || '{}'); if (!o || typeof o !== 'object' || Array.isArray(o)) return json(res, 400, { error: 'bad' }); state.cfg = o; save(); return json(res, 200, { ok: true }); }
+    if (sub[1] === 'item' && COLLS.has(sub[2]) && ID_RE.test(sub[3] || '')) {
+      const coll = sub[2], id = sub[3], cur = state[coll][id];
+      if (M === 'PUT') {
+        let meta = {}; try { meta = JSON.parse(decodeURIComponent(String(req.headers['x-meta'] || '%7B%7D'))); } catch (e) {}
+        const ct = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase(), ext = EXT[ct] || (coll === 'voices' ? 'm4a' : 'bin');
+        const rel = `${coll}/${id.replace(/[^A-Za-z0-9_-]/g, '_')}-${crypto.randomBytes(4).toString('hex')}.${ext}`;
+        await streamTo(req, path.join(ROOT, rel), MAX_FILE);
+        delete meta.src; delete meta.blob; delete meta.dataUrl; delete meta.booth; delete meta.fromBooth;
+        state[coll][id] = { ...meta, file: rel, type: ct }; save(); if (cur && cur.file !== rel) rmFile(cur.file);
+        return json(res, 200, state[coll][id]);
+      }
+      if (M === 'PATCH') {
+        const meta = JSON.parse((await readBody(req, 200000)).toString('utf8') || '{}'); delete meta.src; delete meta.blob;
+        if (!cur && coll === 'voices' && meta.booth) { // adopting a Voice Booth take: copy it in so it stays even if re-recorded
+          const f = booth()[id]; if (!f) return json(res, 404, { error: 'gone' });
+          const rel = `voices/${id}-${crypto.randomBytes(4).toString('hex')}.${f.ext}`; fs.copyFileSync(path.join(VS.STORE.dir, f.g, f.file), path.join(ROOT, rel));
+          delete meta.booth; delete meta.boothAt; state.voices[id] = { ...meta, file: rel, type: TYPE[f.ext], fromBooth: +f.mtime }; save(); return json(res, 200, state.voices[id]);
+        }
+        if (!cur) return json(res, 404, { error: 'not found' });
+        delete meta.file; delete meta.booth; state[coll][id] = { ...cur, ...meta, file: cur.file }; save(); return json(res, 200, state[coll][id]);
+      }
+      if (M === 'DELETE') { if (cur) { rmFile(cur.file); delete state[coll][id]; } if (coll === 'voices') { const f = booth()[id]; if (f) (state.hidden = state.hidden || {})[id] = +f.mtime; } save(); return json(res, 200, { ok: true }); }
+    }
+    json(res, 404, { error: 'not found' });
+  };
+};
