@@ -62,7 +62,7 @@ module.exports = function makeShowStore(VS, REC){
   }
 
   // sub: path parts after /admin/<token>/ ; base: '/admin/<token>/'
-  return async function handle(req, res, sub, base){
+  const handle = async function(req, res, sub, base){
     const M = req.method;
     if (sub[0] === 'show' && M === 'GET') {
       if (sub.length === 1) { res.writeHead(302, { location: base + 'show/' }); return res.end(); }
@@ -101,4 +101,7 @@ module.exports = function makeShowStore(VS, REC){
     }
     json(res, 404, { error: 'not found' });
   };
+  // voice-changer settings chosen in Media Studio, so the Voice Booth can preview them
+  handle.fx = () => { try { const v = state.cfg && state.cfg.fx; const o = typeof v === 'string' ? JSON.parse(v) : v; return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } };
+  return handle;
 };

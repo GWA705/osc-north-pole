@@ -61,6 +61,7 @@ button:focus-visible,.btn:focus-visible{outline:3px solid #fff;outline-offset:3p
 </style>
 </head><body>
 <main id="app"></main>
+<script src="/fx.js"></script>
 <div class="dock" id="dock" hidden><button type="button" class="btn" id="send">Send my recordings to Sean</button></div>
 <script>
 /*__REC__*/
@@ -155,7 +156,10 @@ async function startRec(){
   rec.start(); recStart = Date.now(); state = 'rec'; msg = ''; render(); meterLoop();
 }
 function stopRec(){ if (rec && rec.state !== 'inactive') rec.stop(); cancelAnimationFrame(raf); }
-function stopPlay(){ if (player) { player.pause(); URL.revokeObjectURL(player.src); player = null; } }
+function stopPlay(){ if (player) { player.pause(); if (!player._keep) URL.revokeObjectURL(player.src); player = null; } }
+const fxFor = id => { if (typeof VoiceFX === 'undefined' || !REC.fx) return null; const who = VoiceFX.whoOf(id); if (!who) return null; const s = VoiceFX.settingsFor(who, REC.fx); return VoiceFX.isPlain(s) ? null : s; };
+function playFx(){ stopPlay(); const id = IDS[cur], b = MEM[id], s = fxFor(id); if (!b || !s) return; msg = ''; const st = $('fxplay'); if (st) st.textContent = 'Adding the effect…';
+  VoiceFX.process(b, s).then(u => { if (IDS[cur] !== id) return; player = new Audio(u); player._keep = true; player.play().catch(() => {}); render(); }, () => { msg = 'That effect could not play on this phone. Sean will still hear it in the show.'; render(); }); }
 function playTake(){ stopPlay(); const b = MEM[IDS[cur]]; if (!b) return; player = new Audio(URL.createObjectURL(b)); player.play().catch(() => {}); }
 
 /* ---------- zip (stored, no compression: audio is already compressed) ---------- */
@@ -247,7 +251,7 @@ function render(){
     <button type="button" class="rec${state === 'rec' ? ' on' : ''}" id="rec" aria-label="${state === 'rec' ? 'Stop recording' : 'Record this line'}"><i></i></button>
     <button type="button" class="nav" id="next" aria-label="Next line"${cur < IDS.length - 1 ? '' : ' disabled'}>›</button></div>
   <div class="status" role="status">${state === 'rec' ? `<span style="color:#ff8a94">● Recording… <span id="tmr">0s</span> · tap to stop</span>` : have ? 'Happy with it? Tap Next. Not quite? Record it again.' : 'Tap the red button and say the line.'}</div>
-  ${have && state !== 'rec' ? `<div class="takes"><button type="button" class="btn ghost" id="play">▶ Play</button><button type="button" class="btn ghost" id="del">Delete</button><button type="button" class="btn" id="keep">Next ›</button></div>` : ''}
+  ${have && state !== 'rec' ? `<div class="takes"><button type="button" class="btn ghost" id="play">▶ Play</button><button type="button" class="btn ghost" id="del">Delete</button><button type="button" class="btn" id="keep">Next ›</button></div>${fxFor(id) ? `<button type="button" class="btn ghost" id="fxplay">🎭 Hear it with the show's ${esc(VoiceFX.whoOf(id))} voice effect</button>` : ''}` : ''}
   ${cloudLine()}
   ${msg ? `<div class="${/Sent|Saved|Bringing/.test(msg) ? 'okmsg' : 'warn'}" role="alert">${esc(msg)}</div>` : ''}
   <h2 style="margin-top:8px">All lines</h2>
@@ -264,6 +268,7 @@ document.addEventListener('click', async e => {
   if (b.id === 'prev') return move(cur - 1);
   if (b.id === 'next') return move(cur + 1);
   if (b.id === 'play') return playTake();
+  if (b.id === 'fxplay') return playFx();
   if (b.id === 'del') { stopPlay(); const did = IDS[cur]; await delTake(did); delete UP[did]; fetch(api('take/' + did), { method: 'DELETE' }).catch(() => {}); state = 'idle'; render(); return; }
   if (b.id === 'restore' && restoreOffer) return restoreFrom(restoreOffer);
   if (b.id === 'norestore') { restoreOffer = null; render(); return; }
