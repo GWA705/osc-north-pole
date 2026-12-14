@@ -8,7 +8,10 @@ ADM=$(python3 -c "import json,hashlib;k=json.load(open('$D/phone-config.json'))[
 (cd "$X" && env -u OSC_PHONE_URL python3 build_v1.py)
 grep -q localhost "$X/show.html" && { echo "show still points at localhost"; exit 1; }
 for i in 1 2 3 4 5; do
-  if R=$(curl -sS -f -X PUT --data-binary @"$X/show.html" "$URL/admin/$ADM/show-html") && curl -sf "$URL/admin/$ADM/show/" | grep -q osc-main; then echo "uploaded: $R"; exit 0; fi
+  if R=$(curl -sS -f -X PUT --data-binary @"$X/show.html" "$URL/admin/$ADM/show-html") && curl -sf "$URL/admin/$ADM/show/" | grep -q osc-main; then echo "uploaded: $R"
+    # open the show once so it tells the server its photo slots, lines and answers (for the HQ "what's missing" board)
+    node -e "const {chromium}=require('playwright');(async()=>{const b=await chromium.launch();const p=await b.newPage();await p.goto(process.argv[1]);await p.waitForTimeout(4000);await b.close();})()" "$URL/admin/$ADM/show/" && echo "show opened once: board checklist refreshed"
+    exit 0; fi
   echo "upload try $i failed, retrying"; sleep 20
 done
 echo "UPLOAD FAILED"; exit 1
