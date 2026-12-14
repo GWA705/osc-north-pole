@@ -215,7 +215,7 @@ function spaceNote(d){ const k = d.disk; if (!k || !k.total) return; FREE = k.fr
   const pct = Math.min(100, k.used / k.total * 100);
   $('dtitle').textContent = `Server storage: ${mb(k.used)} of ${mb(k.total)} used`;
   $('dpct').textContent = `${mb(k.free)} free (${Math.round(100 - pct)}%)`;
-  const segs = [['This album', k.parts.album, 'var(--gold)'], ['Show photos, videos & voices', k.parts.show, 'var(--green)'], ['Voice Booth recordings', k.parts.booth, '#8f7bff'], ['System', k.parts.other, '#5d6699']];
+  const segs = [['This album', k.parts.album, 'var(--gold)'], ['Show photos, videos & voices', k.parts.show, 'var(--green)'], ['Voice Booth recordings', k.parts.booth, '#8f7bff'], ['Wanaka drop box', k.parts.drop || 0, '#4fb3ff'], ['System', k.parts.other, '#5d6699']];
   $('dbar').innerHTML = segs.filter(x => x[1] > 0).map(([n, v, c]) => `<i style="width:${(v / k.total * 100).toFixed(2)}%;background:${c}" title="${esc(n)}: ${mb(v)}"></i>`).join('');
   $('dbar').setAttribute('aria-label', `${Math.round(pct)}% of the server disk used`);
   $('dleg').innerHTML = segs.map(([n, v, c]) => `<span><i style="background:${c}"></i>${esc(n)} ${v ? mb(v) : '0 MB'}</span>`).join('') + `<span><i style="background:#1a2366;border:1px solid var(--line)"></i>Free ${mb(k.free)}</span>`;

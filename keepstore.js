@@ -26,13 +26,15 @@ const pub = m => ({ id: m.id, kind: m.kind, w: m.w, h: m.h, caption: m.caption, 
 const ordered = () => items.filter(m => m.file).sort((a, b) => (a.taken || 0) - (b.taken || 0) || (a.added || 0) - (b.added || 0));
 const space = () => { try { const s = fs.statfsSync(ROOT.dir); return { free: s.bavail * s.bsize, total: s.blocks * s.bsize }; } catch (e) { return { free: 0, total: 0 }; } };
 // What is using the server disk: the album, the show (photos, videos, voices) and the Voice Booth takes.
-function dirSize(d){ let n = 0; try { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); n += e.isDirectory() ? dirSize(f) : (() => { try { return fs.statSync(f).size; } catch (x) { return 0; } })(); } } catch (e) {} return n; }
+function dirSize(d, seen){ let n = 0; try { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name);
+  if (e.isDirectory()) { n += dirSize(f, seen); continue; } try { const st = fs.statSync(f), k = st.dev + ':' + st.ino; if (seen.has(k)) continue; seen.add(k); n += st.size; } catch (x) {} } } catch (e) {} return n; }
 let diskCache = null;
 function disk(){
   if (diskCache && Date.now() - diskCache.at < 10000) return diskCache.v;
   const sp = space(), base = path.dirname(ROOT.dir);
-  const parts = { album: dirSize(ROOT.dir), show: dirSize(path.join(base, 'show')), booth: dirSize(path.join(base, 'voice-booth')) };
-  const usedAll = Math.max(0, sp.total - sp.free); parts.other = Math.max(0, usedAll - parts.album - parts.show - parts.booth);
+  const seen = new Set(); // a file linked into two places (drop box → show) is counted once, under the drop box
+  const parts = { album: dirSize(ROOT.dir, seen), booth: dirSize(path.join(base, 'voice-booth'), seen), drop: dirSize(path.join(base, 'drop'), seen), show: dirSize(path.join(base, 'show'), seen) };
+  const usedAll = Math.max(0, sp.total - sp.free); parts.other = Math.max(0, usedAll - parts.album - parts.show - parts.booth - parts.drop);
   const v = { total: sp.total, free: sp.free, used: usedAll, parts, persistent: ROOT.persistent }; diskCache = { at: Date.now(), v }; return v;
 }
 const used = () => items.reduce((n, m) => n + (m.size || 0) + (m.tsize || 0), 0);

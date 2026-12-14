@@ -19,7 +19,9 @@ let REC = {};
 try { if (process.env.REC_LINES) REC = JSON.parse(require('zlib').gunzipSync(Buffer.from(process.env.REC_LINES, 'base64')).toString('utf8')).groups || {}; } catch (e) { console.error('REC_LINES unreadable'); }
 const VS = require('./voicestore');
 const ADMIN_TOKEN = crypto.createHash('sha256').update('admin:' + HOST_KEY).digest('hex').slice(0, 16);
-const SHOW = require('./showstore')(VS, REC);
+const DROP = require('./dropstore');
+const DROP_TOKEN = crypto.createHash('sha256').update('drop:' + HOST_KEY).digest('hex').slice(0, 10);
+const SHOW = require('./showstore')(VS, REC, DROP);
 const KEEP = require('./keepstore');
 const KEEP_TOKEN = crypto.createHash('sha256').update('keep:' + HOST_KEY).digest('hex').slice(0, 8);
 const FXJS = fs.readFileSync(path.join(__dirname, 'public', 'fx.js'));
@@ -43,12 +45,15 @@ const server = http.createServer((req, res) => {
   if (u.pathname === '/health') { res.writeHead(200, { 'content-type': 'text/plain', 'cache-control': 'no-store' }); return res.end('ok'); }
   const rr = u.pathname.match(/^\/rec\/([0-9a-f]{10})\/([a-z]{1,12})\/(?:sync|take\/[A-Z]\d{1,2})$/);
   if (rr && rr[1] === REC_TOKEN && Object.prototype.hasOwnProperty.call(REC, rr[2])) { try { return VS.handleReader(req, res, u, rr[2], REC[rr[2]].lines); } catch (e) { console.error(e); res.writeHead(500); return res.end('error'); } }
+  const dp = u.pathname.match(/^\/drop\/([0-9a-f]{10})(\/.*)?$/);
+  if (dp && dp[1] === DROP_TOKEN) { if (!dp[2]) { res.writeHead(301, { location: `/drop/${DROP_TOKEN}/` }); return res.end(); }
+    return DROP.handlePublic(req, res, keepSub(dp[2].split('/').slice(1))).catch(e => keepErr(res, e)); }
   const kp = u.pathname.match(/^\/keep\/([0-9a-f]{8})(\/.*)?$/);
   if (kp && kp[1] === KEEP_TOKEN) { if (!kp[2]) { res.writeHead(301, { location: `/keep/${KEEP_TOKEN}/` }); return res.end(); }
     return KEEP.handle(req, res, keepSub(kp[2].split('/').slice(1)), false).catch(e => keepErr(res, e)); }
   const ar = u.pathname.match(/^\/admin\/([0-9a-f]{16})(?:\/|$)/);
-  if (ar && ar[1] === ADMIN_TOKEN) { const sub = u.pathname.split('/').slice(3); if (sub[0] === 'keep') { if (sub.length === 1) { res.writeHead(301, { location: `/admin/${ADMIN_TOKEN}/keep/` }); return res.end(); } return KEEP.handle(req, res, keepSub(sub.slice(1)), true).catch(e => keepErr(res, e)); } if (['show', 'show-html', 'f', 'api'].includes(sub[0])) return SHOW(req, res, sub, `/admin/${ADMIN_TOKEN}/`).catch(e => { console.error(e.message); if (!res.headersSent) { res.writeHead(e.message === 'too big' ? 413 : 500, { 'content-type': 'application/json' }); res.end(JSON.stringify({ error: e.message })); } }); }
-  if (ar && ar[1] === ADMIN_TOKEN && req.method === 'GET') { const base = 'https://' + String(req.headers.host || '').replace(/[^a-z0-9.:-]/gi, ''); const links = {}; for (const g of Object.keys(REC)) links[g] = `${base}/rec/${REC_TOKEN}/${g}`; links.__keep = `${base}/keep/${KEEP_TOKEN}/`; links.__keepN = KEEP.count(); links.__disk = KEEP.disk(); try { return VS.handleAdmin(req, res, u, REC, links); } catch (e) { console.error(e); res.writeHead(500); return res.end('error'); } }
+  if (ar && ar[1] === ADMIN_TOKEN) { const sub = u.pathname.split('/').slice(3); if (sub[0] === 'drop') return DROP.handleAdmin(req, res, keepSub(sub.slice(1))).catch(e => keepErr(res, e)); if (sub[0] === 'keep') { if (sub.length === 1) { res.writeHead(301, { location: `/admin/${ADMIN_TOKEN}/keep/` }); return res.end(); } return KEEP.handle(req, res, keepSub(sub.slice(1)), true).catch(e => keepErr(res, e)); } if (['show', 'show-html', 'f', 'api'].includes(sub[0])) return SHOW(req, res, sub, `/admin/${ADMIN_TOKEN}/`).catch(e => { console.error(e.message); if (!res.headersSent) { res.writeHead(e.message === 'too big' ? 413 : 500, { 'content-type': 'application/json' }); res.end(JSON.stringify({ error: e.message })); } }); }
+  if (ar && ar[1] === ADMIN_TOKEN && req.method === 'GET') { const base = 'https://' + String(req.headers.host || '').replace(/[^a-z0-9.:-]/gi, ''); const links = {}; for (const g of Object.keys(REC)) links[g] = `${base}/rec/${REC_TOKEN}/${g}`; links.__keep = `${base}/keep/${KEEP_TOKEN}/`; links.__keepN = KEEP.count(); links.__disk = KEEP.disk(); links.__drop = `${base}/drop/${DROP_TOKEN}/`; links.__dropSum = DROP.summary(); try { return VS.handleAdmin(req, res, u, REC, links); } catch (e) { console.error(e); res.writeHead(500); return res.end('error'); } }
   const rm = u.pathname.match(/^\/rec\/([0-9a-f]{10})\/([a-z]{1,12})$/);
   if (rm && rm[1] === REC_TOKEN && Object.prototype.hasOwnProperty.call(REC, rm[2])) {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-robots-tag': 'noindex' });

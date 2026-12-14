@@ -11,7 +11,7 @@ const TYPE = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'im
 const COLLS = new Set(['media', 'voices']);
 const ID_RE = /^[A-Za-z0-9:_-]{1,40}$/;
 
-module.exports = function makeShowStore(VS, REC){
+module.exports = function makeShowStore(VS, REC, DROP){
   const ROOT = path.join(path.dirname(VS.STORE.dir), 'show');
   for (const c of COLLS) fs.mkdirSync(path.join(ROOT, c), { recursive: true });
   const SF = path.join(ROOT, 'state.json'), HF = path.join(ROOT, 'show.html');
@@ -93,6 +93,14 @@ module.exports = function makeShowStore(VS, REC){
           const f = booth()[id]; if (!f) return json(res, 404, { error: 'gone' });
           const rel = `voices/${id}-${crypto.randomBytes(4).toString('hex')}.${f.ext}`; fs.copyFileSync(path.join(VS.STORE.dir, f.g, f.file), path.join(ROOT, rel));
           delete meta.booth; delete meta.boothAt; state.voices[id] = { ...meta, file: rel, type: TYPE[f.ext], fromBooth: +f.mtime }; save(); return json(res, 200, state.voices[id]);
+        }
+        if (coll === 'media' && meta.drop && DROP) { // taking a file from the drop box: link it in (no second copy on the disk)
+          const f = DROP.fileOf(String(meta.drop)); if (!f) return json(res, 404, { error: 'gone' });
+          const rel = `media/${id.replace(/[^A-Za-z0-9_-]/g, '_')}-${crypto.randomBytes(4).toString('hex')}.${f.ext}`, dst = path.join(ROOT, rel);
+          try { fs.linkSync(f.abs, dst); } catch (e) { await fs.promises.copyFile(f.abs, dst); }
+          const dropId = String(meta.drop); delete meta.drop; delete meta.file;
+          state.media[id] = { ...meta, file: rel, type: f.type, fromDrop: dropId }; save(); if (cur && cur.file !== rel) rmFile(cur.file);
+          return json(res, 200, state.media[id]);
         }
         if (!cur) return json(res, 404, { error: 'not found' });
         delete meta.file; delete meta.booth; state[coll][id] = { ...cur, ...meta, file: cur.file }; save(); return json(res, 200, state[coll][id]);
