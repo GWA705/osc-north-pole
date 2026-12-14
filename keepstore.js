@@ -135,4 +135,8 @@ async function handle(req, res, sub, editor, base){
 const u_dl = req => /[?&]dl=1(?:&|$)/.test(req.url);
 function readBody(req, cap){ return new Promise((ok, no) => { let s = ''; req.setEncoding('utf8'); req.on('data', d => { s += d; if (s.length > cap) { no(new Error('too big')); req.destroy(); } }); req.on('end', () => ok(s)); req.on('error', no); }); }
 
-module.exports = { handle, ROOT, disk, count: () => ordered().length };
+// For the backup: the album in its order, and the page text.
+const files = () => ordered().map(m => ({ id: m.id, abs: path.join(FILES, m.file), ext: m.ext, kind: m.kind, caption: m.caption || '', name: m.name || '', taken: m.taken, added: m.added }));
+const backupMeta = () => ({ info: info(), items: ordered().map(pub) });
+
+module.exports = { handle, ROOT, disk, count: () => ordered().length, files, backupMeta };

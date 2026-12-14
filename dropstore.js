@@ -146,4 +146,7 @@ function zipAll(res){
 function fileOf(id){ const u = ups.find(x => x.id === id && x.done); return u ? { abs: filePath(u), ext: u.ext, type: TYPES[u.ext], name: u.name } : null; }
 function summary(){ const c = conf(); return { files_list: ups.filter(x => x.done).sort((a, b) => b.finished - a.finished).slice(0, 60).map(x => ({ id: x.id, name: x.name, size: x.size, finished: x.finished, item: ((c.items.find(i => i.id === x.item) || {}).title || x.item) })), items: c.items.map(i => ({ id: i.id, title: i.title, n: ups.filter(x => x.done && x.item === i.id).length })), waiting: ups.filter(x => !x.done).length, files: ups.filter(x => x.done).length, last: Math.max(0, ...ups.map(x => x.finished || 0)) }; }
 
-module.exports = { handlePublic, handleAdmin, fileOf, summary, ROOT };
+// For the backup: every finished file, with the title of the box it was sent to.
+function files(){ const c = conf(); return ups.filter(x => x.done).sort((a, b) => a.finished - b.finished).map(x => ({ id: x.id, abs: filePath(x), name: x.name, ext: x.ext, item: ((c.items.find(i => i.id === x.item) || {}).title || x.item), finished: x.finished })); }
+
+module.exports = { handlePublic, handleAdmin, fileOf, summary, files, conf, ROOT };

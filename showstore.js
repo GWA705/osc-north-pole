@@ -42,11 +42,14 @@ module.exports = function makeShowStore(VS, REC, DROP){
     }
     return { cfg: state.cfg, media: state.media, voices, persistent: VS.STORE.persistent };
   }
+  function absOf(rel){
+    const b = String(rel || '').match(/^booth\/([a-z]{1,12})\/([A-Z]\d{1,2}__[a-z0-9]{8,24}\.(?:m4a|webm|ogg))$/);
+    if (b) return path.join(VS.STORE.dir, b[1], b[2]);
+    if (/^(media|voices)\/[A-Za-z0-9:_.-]{1,80}$/.test(rel) && !rel.includes('..')) return path.join(ROOT, rel);
+    return null;
+  }
   function serveFile(req, res, rel){
-    let abs;
-    const b = rel.match(/^booth\/([a-z]{1,12})\/([A-Z]\d{1,2}__[a-z0-9]{8,24}\.(?:m4a|webm|ogg))$/);
-    if (b) abs = path.join(VS.STORE.dir, b[1], b[2]);
-    else if (/^(media|voices)\/[A-Za-z0-9:_.-]{1,80}$/.test(rel) && !rel.includes('..')) abs = path.join(ROOT, rel);
+    const abs = absOf(rel);
     if (!abs) { res.writeHead(404); return res.end(); }
     let st; try { st = fs.statSync(abs); } catch (e) { res.writeHead(404); return res.end(); }
     const type = TYPE[rel.split('.').pop().toLowerCase()] || 'application/octet-stream', size = st.size;
@@ -111,5 +114,7 @@ module.exports = function makeShowStore(VS, REC, DROP){
   };
   // voice-changer settings chosen in Media Studio, so the Voice Booth can preview them
   handle.fx = () => { try { const v = state.cfg && state.cfg.fx; const o = typeof v === 'string' ? JSON.parse(v) : v; return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } };
+  // for the backup: the show page file, what Media Studio sees, and where each file is on the disk
+  handle.backup = () => ({ html: HF, view: view(), abs: absOf, type: ext => TYPE[String(ext).toLowerCase()] || 'application/octet-stream' });
   return handle;
 };
