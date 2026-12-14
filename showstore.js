@@ -123,6 +123,14 @@ module.exports = function makeShowStore(VS, REC, DROP){
   // voice-changer settings chosen in Media Studio, so the Voice Booth can preview them
   handle.fx = () => { try { const v = state.cfg && state.cfg.fx; const o = typeof v === 'string' ? JSON.parse(v) : v; return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } };
   // for the backup: the show page file, what Media Studio sees, and where each file is on the disk
+  // a photo from the "Date your photos" page into a decade slot (hard link on the same disk, so no second copy)
+  handle.useFile = (slot, abs, ext, meta) => {
+    if (!/^dec[0-5]b?$/.test(slot)) throw new Error('bad slot');
+    const rel = `media/${slot}-${crypto.randomBytes(4).toString('hex')}.${ext}`, dst = path.join(ROOT, rel), cur = state.media[slot];
+    try { fs.linkSync(abs, dst); } catch (e) { fs.copyFileSync(abs, dst); }
+    state.media[slot] = { type: TYPE[ext], w: meta.w, h: meta.h, name: meta.name, caption: meta.caption || '', fit: (cur && cur.fit) || { mode: 'fill', fx: 50, fy: 50, z: 1, rot: 0, bri: 1, con: 1, tone: 'none' }, status: 'check', at: Date.now(), fromPhoto: meta.fromPhoto, file: rel };
+    save(); if (cur && cur.file !== rel) rmFile(cur.file); return state.media[slot];
+  };
   handle.manifest = () => { try { return JSON.parse(fs.readFileSync(MF, 'utf8')); } catch (e) { return null; } };
   handle.view = () => view();
   handle.backup = () => ({ html: HF, view: view(), abs: absOf, type: ext => TYPE[String(ext).toLowerCase()] || 'application/octet-stream' });

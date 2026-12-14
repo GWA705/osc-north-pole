@@ -16,7 +16,7 @@ const J = v => JSON.stringify(v).replace(/</g, '\\u003c').replace(/[\u2028\u2029
 const TZ = process.env.SHOW_TZ || 'America/Toronto'; // dates in file names are the show runner's own dates, not the server's
 const day = d => { try { return new Date(d).toLocaleDateString('en-CA', { timeZone: TZ }); } catch (e) { return new Date(d).toISOString().slice(0, 10); } };
 
-module.exports = function makeBackup({ SHOW, VS, REC, DROP, KEEP, dataDir }){
+module.exports = function makeBackup({ SHOW, VS, REC, DROP, KEEP, PHOTOS, dataDir }){
   const LOG = path.join(dataDir, 'backup.json');
   const readLog = () => { try { return JSON.parse(fs.readFileSync(LOG, 'utf8')); } catch (e) { return { full: null, show: null }; } };
   const stat = abs => { try { const s = fs.statSync(abs); return s.isFile() ? s : null; } catch (e) { return null; } };
@@ -81,6 +81,12 @@ module.exports = function makeBackup({ SHOW, VS, REC, DROP, KEEP, dataDir }){
     }
     counts.keep = keep;
     if (caps.length) E.push(buf(`${top}/4 Keepsake album/captions.txt`, caps.join('\r\n') + '\r\n', now));
+    // Old family photos from the "Date your photos" page, named by year so they sort in order
+    let old = 0; const seenP = new Set();
+    for (const p of (PHOTOS ? PHOTOS.files() : [])) { const s = stat(p.abs); if (!s) continue; old++;
+      let fn = `${p.year ? p.year + (p.approx ? ' (about)' : '') : 'No year yet'} - ${clean(p.note, 40) || clean(p.name, 40) || 'photo'}`; while (seenP.has(fn)) fn += '_'; seenP.add(fn);
+      E.push({ name: `${top}/6 Old family photos/${fn}.${p.ext}`, abs: p.abs, size: s.size, mtime: s.mtime }); }
+    counts.old = old;
     // Settings, so everything can be put back on a new server if it ever had to be
     const B = SHOW.backup();
     E.push(buf(`${top}/5 Settings (for restoring)/show-settings.json`, JSON.stringify({ cfg: B.view.cfg, media: B.view.media, voices: B.view.voices }, null, 1), now));
@@ -103,7 +109,8 @@ module.exports = function makeBackup({ SHOW, VS, REC, DROP, KEEP, dataDir }){
       `3 Wanaka drop box: ${c.drop} files, a folder for each video, as they were sent.`,
       `4 Keepsake album: ${c.keep} photos and videos, in album order. captions.txt lists the captions.`,
       '5 Settings (for restoring): the answers, hiding spots, voice settings and page text, in case the',
-      '   server ever had to be set up again. You do not need to open these.', '');
+      '   server ever had to be set up again. You do not need to open these.',
+      `6 Old family photos: ${c.old || 0} photos from the Date your photos page, named by year.`, '');
     return buf(`${top}/READ ME FIRST.txt`, L.join('\r\n'), new Date());
   }
 
