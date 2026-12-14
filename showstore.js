@@ -14,7 +14,7 @@ const ID_RE = /^[A-Za-z0-9:_-]{1,40}$/;
 module.exports = function makeShowStore(VS, REC, DROP){
   const ROOT = path.join(path.dirname(VS.STORE.dir), 'show');
   for (const c of COLLS) fs.mkdirSync(path.join(ROOT, c), { recursive: true });
-  const SF = path.join(ROOT, 'state.json'), HF = path.join(ROOT, 'show.html');
+  const SF = path.join(ROOT, 'state.json'), HF = path.join(ROOT, 'show.html'), MF = path.join(ROOT, 'manifest.json');
   let state = { cfg: {}, media: {}, voices: {}, hidden: {} };
   try { state = { ...state, ...JSON.parse(fs.readFileSync(SF, 'utf8')) }; } catch (e) {}
   const save = () => { const t = SF + '.tmp'; fs.writeFileSync(t, JSON.stringify(state)); fs.renameSync(t, SF); };
@@ -78,6 +78,14 @@ module.exports = function makeShowStore(VS, REC, DROP){
     if (sub[0] === 'f' && (M === 'GET' || M === 'HEAD')) return serveFile(req, res, sub.slice(1).join('/'));
     if (sub[0] !== 'api') return json(res, 404, { error: 'not found' });
     if (sub[1] === 'state' && M === 'GET') return json(res, 200, view());
+    if (sub[1] === 'manifest' && M === 'PUT') { // what the show needs, for the HQ "what's missing" board
+      let o; try { o = JSON.parse((await readBody(req, 300000)).toString('utf8')); } catch (e) { return json(res, 400, { error: 'bad' }); }
+      if (!o || !Array.isArray(o.slots) || !o.lines || typeof o.lines !== 'object' || !Array.isArray(o.cfg)) return json(res, 400, { error: 'bad' });
+      const txt = JSON.stringify({ v: 1, slots: o.slots.slice(0, 80), lines: o.lines, cfg: o.cfg.slice(0, 60), defaults: o.defaults || {} });
+      let cur = ''; try { cur = fs.readFileSync(MF, 'utf8'); } catch (e) {}
+      if (cur !== txt) { fs.writeFileSync(MF + '.tmp', txt); fs.renameSync(MF + '.tmp', MF); }
+      return json(res, 200, { ok: true });
+    }
     if (sub[1] === 'cfg' && M === 'PUT') { const o = JSON.parse((await readBody(req, 200000)).toString('utf8') || '{}'); if (!o || typeof o !== 'object' || Array.isArray(o)) return json(res, 400, { error: 'bad' }); state.cfg = o; save(); return json(res, 200, { ok: true }); }
     if (sub[1] === 'item' && COLLS.has(sub[2]) && ID_RE.test(sub[3] || '')) {
       const coll = sub[2], id = sub[3], cur = state[coll][id];
@@ -115,6 +123,8 @@ module.exports = function makeShowStore(VS, REC, DROP){
   // voice-changer settings chosen in Media Studio, so the Voice Booth can preview them
   handle.fx = () => { try { const v = state.cfg && state.cfg.fx; const o = typeof v === 'string' ? JSON.parse(v) : v; return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } };
   // for the backup: the show page file, what Media Studio sees, and where each file is on the disk
+  handle.manifest = () => { try { return JSON.parse(fs.readFileSync(MF, 'utf8')); } catch (e) { return null; } };
+  handle.view = () => view();
   handle.backup = () => ({ html: HF, view: view(), abs: absOf, type: ext => TYPE[String(ext).toLowerCase()] || 'application/octet-stream' });
   return handle;
 };
