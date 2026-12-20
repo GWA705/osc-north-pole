@@ -131,6 +131,10 @@ module.exports = function makeShowStore(VS, REC, DROP){
     state.media[slot] = { type: TYPE[ext], w: meta.w, h: meta.h, name: meta.name, caption: meta.caption || '', fit: (cur && cur.fit) || { mode: 'fill', fx: 50, fy: 50, z: 1, rot: 0, bri: 1, con: 1, tone: 'none' }, status: 'check', at: Date.now(), fromPhoto: meta.fromPhoto, file: rel };
     save(); if (cur && cur.file !== rel) rmFile(cur.file); return state.media[slot];
   };
+  // The show's elf agents and the place line from the title card, for the certificate page (names stay out of this repo).
+  handle.agents = () => { let h = ''; try { h = fs.readFileSync(HF, 'utf8'); } catch (e) { return { agents: [], place: '' }; }
+    const seen = new Set(), agents = []; for (const m of h.matchAll(/act:'agent:([^:']{1,40}):([a-z]{1,12}):(#[0-9a-fA-F]{6}):([^']{0,60})'/g)) { if (seen.has(m[1])) continue; seen.add(m[1]); agents.push({ name: m[1], kind: m[2], color: m[3], sub: m[4] }); }
+    const pm = /A North Pole mission · ([^·<]{1,60})/.exec(h); return { agents, place: pm ? pm[1].trim() : '' }; };
   handle.manifest = () => { try { return JSON.parse(fs.readFileSync(MF, 'utf8')); } catch (e) { return null; } };
   handle.view = () => view();
   handle.backup = () => ({ html: HF, view: view(), abs: absOf, type: ext => TYPE[String(ext).toLowerCase()] || 'application/octet-stream' });

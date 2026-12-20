@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<title>Honorary Elf certificates</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:ital,wght@0,600;0,800;0,900;1,700&family=Dancing+Script:wght@700&display=swap">
+<style>
+/* Honorary Elf certificates. The names come from the show on the server's disk (not this public repo). */
+:root{color-scheme:light dark;--bg:#060a24;--panel:#0d1440;--line:#26307a;--ink:#f4f6ff;--soft:#b9c2ee;--gold:#ffcc4d;--red:#e0485f;--green:#56e0a4;
+  --c-paper:#fffaf0;--c-ink:#1a1438;--c-red:#c8323f;--c-green:#1f7a4c;--c-gold:#d9a21b;--c-soft:#5b5676}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:24px 16px 80px}
+h1{font:400 clamp(28px,4vw,40px) "Lilita One",sans-serif;color:var(--gold);margin:0}
+.lead{color:var(--soft);max-width:70ch;margin:8px 0 18px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 18px}
+.btn{font:900 15px Nunito,sans-serif;min-height:44px;padding:10px 18px;border-radius:999px;border:1px solid var(--line);background:#1a2366;color:var(--ink);cursor:pointer}
+.btn:hover{background:#243084}.btn:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.btn.gold{background:var(--gold);color:#241800;border-color:transparent}
+.btn.red{background:#5a1422;border-color:#8a2238}
+.btn.sm{min-height:36px;padding:6px 14px;font-size:13px}
+label.f{display:grid;gap:4px;font:800 13px Nunito,sans-serif;color:var(--soft)}
+input[type=text],textarea{font:700 15px Nunito,sans-serif;color:var(--ink);background:#141c55;border:1px solid var(--line);border-radius:10px;padding:9px 11px;width:100%}
+textarea{min-height:64px;resize:vertical}
+.citation{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:18px}
+.item{margin:0 0 28px}
+.edit{background:var(--panel);border:1px solid var(--line);border-radius:16px 16px 0 0;padding:14px 16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px 14px;align-items:end}
+.edit .ph{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.edit .ph input[type=range]{width:110px;accent-color:var(--gold)}
+.edit .ph small{color:var(--soft);font-weight:800}
+.status{color:var(--green);font-weight:800;min-height:1.5em}
+
+/* ---------- the certificate: everything in cqw so the screen preview and the printed page match ---------- */
+.cert{container-type:inline-size;width:100%;aspect-ratio:11/8.5;background:var(--c-paper);color:var(--c-ink);position:relative;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact;border-radius:0 0 16px 16px}
+.cert .cane{position:absolute;inset:2.2cqw;border-radius:1.2cqw;background:repeating-linear-gradient(45deg,var(--c-red) 0 1cqw,#fff 1cqw 2cqw)}
+.cert .frame{position:absolute;inset:2.9cqw;border-radius:.8cqw;background:var(--c-paper)}
+.cert .frame::after{content:"";position:absolute;inset:.7cqw;border:.18cqw solid var(--c-gold);border-radius:.6cqw}
+.cert .holly{position:absolute;width:7cqw}
+.cert .holly.tl{left:1cqw;top:1cqw}.cert .holly.tr{right:1cqw;top:1cqw;transform:scaleX(-1)}.cert .holly.bl{left:1cqw;bottom:1cqw;transform:scaleY(-1)}.cert .holly.br{right:1cqw;bottom:1cqw;transform:scale(-1)}
+.cert .elfbox{position:absolute;left:5.5cqw;top:8cqw;width:27cqw;display:grid;justify-items:center}
+.cert .elfbox svg{width:25cqw;height:auto;display:block}
+.cert .elfbox .plate{margin-top:-1cqw;background:var(--c-green);color:#fff;font:400 2.1cqw "Lilita One",sans-serif;padding:.5cqw 1.8cqw;border-radius:99px;white-space:nowrap}
+.cert .txt{position:absolute;left:34cqw;right:6.5cqw;top:7.2cqw;bottom:8.4cqw;display:flex;flex-direction:column;align-items:center;text-align:center}
+.cert .kick{font:900 1.25cqw Nunito,sans-serif;letter-spacing:.22em;color:var(--c-green)}
+.cert .of{font:400 2.4cqw "Lilita One",sans-serif;color:var(--c-gold);margin-top:1.4cqw;letter-spacing:.04em}
+.cert .title{font:400 6cqw/1 "Lilita One",sans-serif;color:var(--c-red);margin-top:.2cqw}
+.cert .certifies{font:italic 700 1.7cqw Nunito,sans-serif;color:var(--c-soft);margin-top:2.2cqw}
+.cert .name{font:400 5.4cqw/1.05 "Lilita One",sans-serif;margin-top:.6cqw;padding:0 3cqw .5cqw;border-bottom:.3cqw solid var(--c-gold)}
+.cert .sub{font:800 1.6cqw Nunito,sans-serif;color:var(--c-soft);margin-top:.8cqw}
+.cert .elfname{font:800 1.6cqw Nunito,sans-serif;color:var(--c-green);margin-top:.3cqw}
+.cert .body{font:700 1.75cqw/1.45 Nunito,sans-serif;margin-top:1.6cqw;max-width:52cqw}
+.cert .foot{margin-top:auto;width:100%;display:grid;grid-template-columns:1fr 1fr 11cqw;gap:3cqw;align-items:end}
+.cert .sig{display:grid;justify-items:center}
+.cert .sig b{font:700 3.4cqw/1 "Dancing Script",cursive;color:var(--c-ink);transform:rotate(-3deg)}
+.cert .sig span{display:block;width:100%;border-top:.18cqw solid var(--c-ink);margin-top:.4cqw;padding-top:.4cqw;font:800 1.15cqw Nunito,sans-serif;color:var(--c-soft)}
+.cert .seal svg{width:11cqw;display:block}
+.cert .date{position:absolute;left:0;right:0;bottom:4.6cqw;text-align:center;font:800 1.1cqw Nunito,sans-serif;color:var(--c-soft);letter-spacing:.06em}
+
+@page{size:letter landscape;margin:0}
+@media print{
+  body{background:#fff}
+  .wrap{max-width:none;padding:0}
+  .noprint,.edit,h1,.lead,.bar,.citation,.status{display:none!important}
+  .item{margin:0;break-after:page;page-break-after:always}
+  .item:last-child{break-after:auto;page-break-after:auto}
+  .cert{width:11in;height:8.5in;aspect-ratio:auto;border-radius:0}
+}
+</style></head><body>
+<div class="wrap">
+  <h1>🎖️ Honorary Elf certificates</h1>
+  <p class="lead">One certificate per elf, ready to print for the medal moment. Add a photo and the face goes right onto the elf. Without a photo, they get the show's drawn elf face. Everything is saved on this device. Print on US Letter, landscape (the printer box: turn off “Headers and footers”).</p>
+  <div class="bar"><button type="button" class="btn gold" id="print">🖨️ Print all</button><button type="button" class="btn" id="add">＋ Add an elf</button><button type="button" class="btn sm" id="reset">Start over from the show's agents</button></div>
+  <div class="citation"><label class="f">What every certificate says (you can change it)<textarea id="cite"></textarea></label></div>
+  <p class="status" id="status" role="status"></p>
+  <div id="list"></div>
+</div>
+<script>
+/*__CERT__*/
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY = 'osc-certs-v1';
+const DEF_CITE = 'is hereby made an Honorary Elf of the North Pole for helping Gary the Elf save Christmas Eve: cracking the Case of the Missing Cookies, rescuing the Rookie Reindeer, and singing Santa’s sleigh into the sky.';
+const fresh = () => ({ cite: DEF_CITE, elves: (CERT.agents || []).map(a => ({ name: a.name, sub: a.sub || '', color: a.color || '#c8323f', elf: '', photo: '', z: 1, x: 0, y: 0 })) });
+let S; try { S = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { S = null; }
+if (!S || !Array.isArray(S.elves)) S = fresh();
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); status(''); } catch (e) { status('This device is out of room to remember the photos. They will still print now.'); } };
+const status = t => { $('status').textContent = t || ''; };
+
+const holly = `<svg viewBox="0 0 70 70" aria-hidden="true"><path d="M8 30 Q16 18 10 6 Q22 12 30 4 Q30 16 42 20 Q30 26 32 38 Q22 30 8 30Z" fill="#1f7a4c"/><path d="M28 40 Q36 28 50 32 Q46 20 56 12 Q60 24 70 28 Q60 34 62 46 Q48 40 28 40Z" fill="#2f9a62"/><circle cx="30" cy="34" r="6" fill="#c8323f"/><circle cx="38" cy="40" r="5" fill="#c8323f"/><circle cx="24" cy="42" r="5" fill="#c8323f"/></svg>`;
+const seal = `<svg viewBox="0 0 200 230" aria-hidden="true"><path d="M70 0h60l-10 70H80z" fill="#b3263e"/><path d="M80 0h40l-6 70H86z" fill="#1e5a47"/><circle cx="100" cy="140" r="78" fill="#ffcc4d"/><circle cx="100" cy="140" r="62" fill="#f2b84b" stroke="#fff3c4" stroke-width="4"/><text x="100" y="132" text-anchor="middle" font-family="Lilita One" font-size="22" fill="#7a4a00">HONORARY</text><text x="100" y="162" text-anchor="middle" font-family="Lilita One" font-size="30" fill="#7a4a00">ELF</text></svg>`;
+function kidFace(){ const nose = `<ellipse cx="100" cy="103" rx="5.5" ry="4.5" fill="#000" opacity=".1"/>`, cheeks = `<circle cx="70" cy="108" r="8" fill="#ff7f96" opacity=".45"/><circle cx="130" cy="108" r="8" fill="#ff7f96" opacity=".45"/>`;
+  return `<circle cx="100" cy="92" r="58" fill="#ffd9bd"/><path d="M44 72 Q40 96 50 104 L58 74Z M156 72 Q160 96 150 104 L142 74Z" fill="#8a4b25"/><path d="M44 76 Q48 32 100 32 Q152 32 156 76 Q146 60 130 66 L124 56 L112 68 L100 56 L88 68 L76 56 L68 66 Q54 60 44 76Z" fill="#8a4b25"/><circle cx="84" cy="92" r="8" fill="#1d1530"/><circle cx="116" cy="92" r="8" fill="#1d1530"/><circle cx="87" cy="89" r="2.6" fill="#fff"/><circle cx="119" cy="89" r="2.6" fill="#fff"/>${nose}${cheeks}<g fill="#c47a4f"><circle cx="72" cy="102" r="1.8"/><circle cx="78" cy="106" r="1.8"/><circle cx="122" cy="106" r="1.8"/><circle cx="128" cy="102" r="1.8"/></g><path d="M84 112 Q100 132 116 112Z" fill="#5a2330"/><rect x="95" y="112" width="10" height="6" fill="#fff"/>`; }
+let uid = 0;
+function elfSvg(e){
+  const id = 'cf' + (++uid), tunic = /^#[0-9a-f]{6}$/i.test(e.color) ? e.color : '#c8323f', hat = '#1f9d55';
+  const sz = 116 * (e.z || 1), fx = 100 - sz / 2 + (e.x || 0) * 0.6, fy = 92 - sz / 2 + (e.y || 0) * 0.6;
+  const faceInner = e.photo ? `<circle cx="100" cy="92" r="58" fill="#ffd9bd"/><image href="${esc(e.photo)}" x="${fx}" y="${fy}" width="${sz}" height="${sz}" preserveAspectRatio="xMidYMid slice"/>` : kidFace();
+  return `<svg viewBox="0 -30 200 330" role="img" aria-label="Elf"><defs><clipPath id="${id}"><circle cx="100" cy="92" r="58"/></clipPath></defs>
+    <path d="M84 248 L78 284" stroke="#1d6b3a" stroke-width="12" stroke-linecap="round"/><path d="M78 286 Q60 292 54 276" stroke="#e8303f" stroke-width="10" fill="none" stroke-linecap="round"/>
+    <path d="M116 248 L122 284" stroke="#1d6b3a" stroke-width="12" stroke-linecap="round"/><path d="M122 286 Q140 292 146 276" stroke="#e8303f" stroke-width="10" fill="none" stroke-linecap="round"/>
+    <path d="M70 186 Q42 176 32 146" stroke="${tunic}" stroke-width="14" fill="none" stroke-linecap="round"/><circle cx="31" cy="140" r="9" fill="#ffd5b5"/>
+    <path d="M130 186 Q158 176 168 146" stroke="${tunic}" stroke-width="14" fill="none" stroke-linecap="round"/><circle cx="169" cy="140" r="9" fill="#ffd5b5"/>
+    <path d="M62 252 Q58 176 100 160 Q142 176 138 252Z" fill="${tunic}"/>
+    <rect x="61" y="222" width="78" height="11" fill="#2b1a12"/><rect x="92" y="219" width="16" height="17" rx="2" fill="none" stroke="#ffcc4d" stroke-width="3"/>
+    <polygon points="70,170 80,186 90,172 100,188 110,172 120,186 130,170 100,158" fill="${hat}"/>
+    <circle cx="100" cy="92" r="62" fill="#fff"/><g clip-path="url(#${id})">${faceInner}</g>
+    <path d="M40 64 Q52 4 124 -12 Q160 -16 176 14 Q146 8 132 26 Q154 44 160 64Z" fill="${hat}"/><rect x="36" y="54" width="128" height="20" rx="10" fill="#fff"/><circle cx="177" cy="16" r="11" fill="#fff"/></svg>`;
+}
+function certHTML(e, n){
+  return `<div class="cert" aria-label="Certificate for ${esc(e.name)}"><div class="cane"></div><div class="frame"></div>
+    <span class="holly tl">${holly}</span><span class="holly tr">${holly}</span><span class="holly bl">${holly}</span><span class="holly br">${holly}</span>
+    <div class="elfbox">${elfSvg(e)}<div class="plate">Agent ${esc(e.name || '…')}</div></div>
+    <div class="txt"><div class="kick">NORTH POLE · DEPARTMENT OF ELF AFFAIRS</div><div class="of">CERTIFICATE OF</div><div class="title">Honorary Elfhood</div>
+      <div class="certifies">This certifies that</div><div class="name">Agent ${esc(e.name || '…')}</div>
+      ${e.sub ? `<div class="sub">${esc(e.sub)}</div>` : ''}${e.elf ? `<div class="elfname">Official elf name: ${esc(e.elf)}</div>` : ''}
+      <div class="body">${esc(S.cite || DEF_CITE)}</div>
+      <div class="foot"><div class="sig"><b>Santa Claus</b><span>Santa Claus · North Pole</span></div><div class="sig"><b>Gary</b><span>Gary the Elf · Assistant to the Assistant</span></div><div class="seal">${seal}</div></div></div>
+    <div class="date">${esc(CERT.place || 'North Pole')} · ${esc(CERT.date || 'Christmas 2026')} · Elf Registry No. NP-2026-${String(n + 1).padStart(3, '0')}</div></div>`;
+}
+function render(){
+  $('cite').value = S.cite || '';
+  $('list').innerHTML = S.elves.map((e, i) => `<section class="item" data-i="${i}">
+    <div class="edit noprint">
+      <label class="f">Name<input type="text" data-k="name" value="${esc(e.name)}" maxlength="40"></label>
+      <label class="f">Age and town<input type="text" data-k="sub" value="${esc(e.sub)}" maxlength="50"></label>
+      <label class="f">Elf name from the phone game (optional)<input type="text" data-k="elf" value="${esc(e.elf)}" maxlength="60"></label>
+      <div class="ph"><label class="btn sm">📷 ${e.photo ? 'Change photo' : 'Add a photo'}<input type="file" accept="image/*" data-photo hidden></label>
+        ${e.photo ? `<small>Zoom</small><input type="range" min="1" max="2.6" step="0.05" value="${e.z || 1}" data-k="z" aria-label="Zoom the photo"><small>Left/right</small><input type="range" min="-40" max="40" step="1" value="${e.x || 0}" data-k="x" aria-label="Move the photo left or right"><small>Up/down</small><input type="range" min="-40" max="40" step="1" value="${e.y || 0}" data-k="y" aria-label="Move the photo up or down"><button type="button" class="btn sm" data-nophoto>Remove photo</button>` : ''}
+        <button type="button" class="btn sm red" data-del>Remove this elf</button></div>
+    </div>${certHTML(e, i)}</section>`).join('');
+}
+function redraw(i){ const sec = document.querySelector(`.item[data-i="${i}"]`); if (!sec) return; const old = sec.querySelector('.cert'); old.outerHTML = certHTML(S.elves[i], i); }
+document.addEventListener('input', e => {
+  if (e.target.id === 'cite') { S.cite = e.target.value; document.querySelectorAll('.item').forEach(s => redraw(+s.dataset.i)); save(); return; }
+  const sec = e.target.closest('.item'); const k = e.target.dataset.k; if (!sec || !k) return; const i = +sec.dataset.i;
+  S.elves[i][k] = e.target.type === 'range' ? +e.target.value : e.target.value; redraw(i); save();
+});
+document.addEventListener('change', async e => {
+  if (!e.target.matches('[data-photo]') || !e.target.files[0]) return; const i = +e.target.closest('.item').dataset.i;
+  try { const bmp = await createImageBitmap(e.target.files[0], {imageOrientation: 'from-image'}); const k = Math.min(1, 700 / Math.min(bmp.width, bmp.height));
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k); c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    Object.assign(S.elves[i], { photo: c.toDataURL('image/jpeg', .85), z: 1, x: 0, y: 0 }); save(); render(); status('Photo added. Use Zoom and the sliders to centre the face.'); }
+  catch (x) { status('That photo could not be opened. Try a JPEG or PNG.'); }
+});
+document.addEventListener('click', e => {
+  const sec = e.target.closest('.item'); const i = sec ? +sec.dataset.i : -1;
+  if (e.target.closest('[data-del]')) { const b = e.target.closest('[data-del]'); if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Tap again to remove'; return; } S.elves.splice(i, 1); save(); render(); }
+  else if (e.target.closest('[data-nophoto]')) { Object.assign(S.elves[i], { photo: '', z: 1, x: 0, y: 0 }); save(); render(); }
+});
+$('add').addEventListener('click', () => { S.elves.push({ name: '', sub: '', color: '#2f8f6a', elf: '', photo: '', z: 1, x: 0, y: 0 }); save(); render(); const last = document.querySelector('.item:last-child input'); if (last) last.focus(); });
+$('reset').addEventListener('click', e => { const b = e.target; if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Tap again: this clears your changes and photos'; return; } S = fresh(); save(); render(); b.dataset.sure = ''; b.textContent = "Start over from the show's agents"; });
+$('print').addEventListener('click', () => window.print());
+render();
+</script>
+</body></html>
