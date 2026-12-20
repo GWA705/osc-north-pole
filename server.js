@@ -1,7 +1,7 @@
 // Operation Save Christmas: phone game relay.
 // One game at a time. The laptop (host) proves itself with HOST_KEY; phones join with the 4-letter code shown on the TV.
-// Holds only team picks, first names, silly elf names, taps and votes, in memory. Photos are passed straight to the
-// laptop and never stored.
+// Holds only team picks, first names, silly elf names, taps and votes, in memory. Round 2 photos go to the laptop
+// and are also saved into the private keepsake album (marked as phone photos, so test shots clear in one tap).
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { WebSocketServer } = require('ws');
@@ -111,7 +111,10 @@ wss.on('connection', ws => {
     if (m.t === 'answer') toHost({ t: 'answer', pid: p.pid, team: p.team, n: m.n, choice: clean(m.choice, 40) });
     else if (m.t === 'vote') { if (m.v === 'naughty' || m.v === 'nice') toHost({ t: 'vote', pid: p.pid, team: p.team, v: m.v }); }
     else if (m.t === 'jingle') toHost({ t: 'jingle', n: Math.max(1, Math.min(10, +m.n || 1)), team: p.team });
-    else if (m.t === 'photo') { if (typeof m.data === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(m.data) && m.data.length < 3.9e6) { toHost({ t: 'photo', data: m.data, team: p.team, name: p.name }); send(ws, { t: 'photook' }); } else send(ws, { t: 'photobad' }); }
+    else if (m.t === 'photo') { if (typeof m.data === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(m.data) && m.data.length < 3.9e6) { toHost({ t: 'photo', data: m.data, team: p.team, name: p.name });
+      let saved = false; const now = Date.now(); if (now - (p.lastPhoto || 0) > 2500) { p.lastPhoto = now;
+        try { const tm = game.teams.find(t => t.id === p.team); saved = !!KEEP.addPhone(Buffer.from(m.data.slice(m.data.indexOf(',') + 1), 'base64'), tm ? tm.n : ''); } catch (e) { console.error('phone photo save', e.message); } }
+      send(ws, { t: 'photook', saved }); } else send(ws, { t: 'photobad' }); }
   });
   ws.on('close', () => {
     if (ws === game.host) { game.host = null; broadcast({ t: 'hoston', on: false }); }

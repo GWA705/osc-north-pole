@@ -155,7 +155,7 @@ function onMsg(m){
   else if (m.t === 'badcode') { me.code = ''; store.set(me); joinError = 'That code didn’t work. Check the TV and try again.'; render(); }
   else if (m.t === 'mode') { const was = mode; mode = m.mode || {mode:'watch'}; if (mode.mode !== was.mode || mode.n !== was.n || mode.key !== was.key) { local = {}; } render(); }
   else if (m.t === 'scanres') { scanRes = m; render(); if (m.ok && navigator.vibrate) navigator.vibrate([80, 60, 160]); }
-  else if (m.t === 'photook') { local.photo = 'sent'; render(); }
+  else if (m.t === 'photook') { local.photo = 'sent'; local.saved = !!m.saved; render(); }
   else if (m.t === 'photobad') { local.photo = 'bad'; render(); }
   else if (m.t === 'hoston') { hostOn = m.on; badge(); }
   else if (m.t === 'reset') { me = {code: me.code}; store.set(me); joined = false; render(); }
@@ -189,7 +189,7 @@ function render(){
   }
   if (M === 'recreate') {
     app.innerHTML = `<small>Round 2 · Recreate the photo</small><div class="big">Strike the pose!</div>
-      ${local.photo === 'sent' ? '<div class="ok">📸 It’s on the TV!</div><p>Take another one to replace it.</p>' : local.photo === 'bad' ? '<div class="no">That photo didn’t send. Try again.</div>' : local.photo === 'busy' ? '<p>Sending…</p>' : '<p>When everyone is in place, take the photo here and it goes straight to the TV.</p>'}
+      ${local.photo === 'sent' ? '<div class="ok">📸 It’s on the TV!</div><p>${local.saved ? 'Saved in the family album too. ' : ''}Take another one to replace it.</p>' : local.photo === 'bad' ? '<div class="no">That photo didn’t send. Try again.</div>' : local.photo === 'busy' ? '<p>Sending…</p>' : '<p>When everyone is in place, take the photo here and it goes straight to the TV.</p>'}
       <label class="btn" for="cam">📸 Take the photo</label><input id="cam" type="file" accept="image/*" capture="environment" hidden>`;
     return;
   }

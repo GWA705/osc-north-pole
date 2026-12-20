@@ -22,7 +22,7 @@ const writeJson = (f, o) => { const t = f + '.tmp' + process.pid; fs.writeFileSy
 let items = readJson(DB, []);
 const save = () => writeJson(DB, items);
 const info = () => readJson(INFO, { awards: [], cast: [], tagline: '' });
-const pub = m => ({ id: m.id, kind: m.kind, w: m.w, h: m.h, caption: m.caption, taken: m.taken, added: m.added, size: m.size, ext: m.ext, thumb: !!m.thumb, file: !!m.file });
+const pub = m => ({ phone: !!m.phone, id: m.id, kind: m.kind, w: m.w, h: m.h, caption: m.caption, taken: m.taken, added: m.added, size: m.size, ext: m.ext, thumb: !!m.thumb, file: !!m.file });
 const ordered = () => items.filter(m => m.file).sort((a, b) => (a.taken || 0) - (b.taken || 0) || (a.added || 0) - (b.added || 0));
 const space = () => { try { const s = fs.statfsSync(ROOT.dir); return { free: s.bavail * s.bsize, total: s.blocks * s.bsize }; } catch (e) { return { free: 0, total: 0 }; } };
 // What is using the server disk: the album, the show (photos, videos, voices) and the Voice Booth takes.
@@ -129,9 +129,25 @@ async function handle(req, res, sub, editor, base){
     catch (e) { return json(res, 413, { error: e.message }); }
   }
   if (a === 'item' && m && req.method === 'PATCH') { const o = JSON.parse(await readBody(req, 4000)); if (typeof o.caption === 'string') m.caption = o.caption.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 140); save(); return json(res, 200, { ok: true, item: pub(m) }); }
+  if (a === 'phone-clear' && req.method === 'POST') return json(res, 200, { ok: true, deleted: clearPhone() });
   if (a === 'item' && m && req.method === 'DELETE') { items = items.filter(x => x !== m); save(); diskCache = null; for (const f of [m.file, m.thumb]) if (f) fs.rm(path.join(FILES, f), { force: true }, () => {}); return json(res, 200, { ok: true }); }
   return json(res, 404, { error: 'not found' });
 }
+// Round 2 phone photos: the phone game passes each one here (as well as to the TV), so it lands in the album.
+// Marked phone: true so test shots can be cleared in one go from the editor before the show.
+function jpegSize(b){ let i = 2; while (i + 9 < b.length) { if (b[i] !== 0xFF) { i++; continue; } const k = b[i + 1], L = b.readUInt16BE(i + 2);
+  if (k >= 0xC0 && k <= 0xCF && k !== 0xC4 && k !== 0xC8 && k !== 0xCC) return { h: b.readUInt16BE(i + 5), w: b.readUInt16BE(i + 7) }; i += 2 + L; } return { w: 0, h: 0 }; }
+function addPhone(buf, team){
+  if (!Buffer.isBuffer(buf) || buf.length < 100 || buf[0] !== 0xFF || buf[1] !== 0xD8) return null;
+  if (items.length >= MAX_ITEMS) return null; const sp = space(); if (sp.total && buf.length + KEEP_FREE > sp.free) return null;
+  const id = 'm' + Date.now().toString(36) + crypto.randomBytes(3).toString('hex'), file = id + '.jpg';
+  fs.writeFileSync(path.join(FILES, file), buf); const d = jpegSize(buf);
+  const it = { id, file, ext: 'jpg', kind: 'image', size: buf.length, crc: (crcUpd(0xFFFFFFFF, buf) ^ 0xFFFFFFFF) >>> 0, w: d.w, h: d.h, taken: Date.now(), added: Date.now(),
+    caption: ('Tonight’s recreation' + (team ? ' · ' + team : '')).replace(/[\u0000-\u001f]/g, ' ').slice(0, 140), name: 'phone-photo.jpg', phone: true };
+  items.push(it); save(); diskCache = null; return pub(it);
+}
+function clearPhone(){ const gone = items.filter(m => m.phone); items = items.filter(m => !m.phone); save(); diskCache = null;
+  for (const m of gone) for (const f of [m.file, m.thumb]) if (f) fs.rm(path.join(FILES, f), { force: true }, () => {}); return gone.length; }
 const u_dl = req => /[?&]dl=1(?:&|$)/.test(req.url);
 function readBody(req, cap){ return new Promise((ok, no) => { let s = ''; req.setEncoding('utf8'); req.on('data', d => { s += d; if (s.length > cap) { no(new Error('too big')); req.destroy(); } }); req.on('end', () => ok(s)); req.on('error', no); }); }
 
@@ -139,4 +155,4 @@ function readBody(req, cap){ return new Promise((ok, no) => { let s = ''; req.se
 const files = () => ordered().map(m => ({ id: m.id, abs: path.join(FILES, m.file), ext: m.ext, kind: m.kind, caption: m.caption || '', name: m.name || '', taken: m.taken, added: m.added }));
 const backupMeta = () => ({ info: info(), items: ordered().map(pub) });
 
-module.exports = { handle, ROOT, disk, count: () => ordered().length, files, backupMeta };
+module.exports = { addPhone, clearPhone, handle, ROOT, disk, count: () => ordered().length, files, backupMeta };

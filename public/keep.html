@@ -35,6 +35,9 @@ section{padding-block:clamp(28px,4vw,56px)}
 .btn:hover{background:#243084}.btn:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .btn.gold{background:var(--gold);color:#241800;border-color:transparent}.btn.gold:hover{background:#ffd76f}
 .btn.red{background:#5a1422;border-color:#8a2238}
+.phonebox{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:12px 0;padding:12px 14px;border:1px solid var(--line);border-radius:14px}
+.phonebox span{flex:1 1 260px}
+.tile .pbadge{position:absolute;top:8px;left:8px;background:rgba(10,14,40,.85);color:#fff;font:800 12px Nunito,sans-serif;padding:3px 8px;border-radius:999px}
 .meter{flex:1 1 100%;height:6px;border-radius:3px;background:#1a2366;overflow:hidden}.meter i{display:block;height:100%;background:var(--green)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(46%,190px),1fr));gap:10px}
 .tile{position:relative;aspect-ratio:1;border:0;padding:0;border-radius:10px;overflow:hidden;background:#141c55;cursor:pointer}
@@ -134,6 +137,7 @@ footer p{margin:4px 0}
       <label class="btn gold" for="files">＋ Add photos and videos</label>
       <input type="file" id="files" accept="image/*,video/*" multiple hidden>
       <label class="shrink"><input type="checkbox" id="shrink" checked> <span><b>Shrink photos to save space</b> (recommended). Still sharp full screen and prints well up to 8×10. Videos are kept as they are.</span></label>
+      <div class="phonebox" id="phonebox" hidden><span id="phonetxt"></span><button type="button" class="btn red" id="phoneclear">Delete all phone photos</button></div>
       <div class="disk" id="disk" hidden>
         <div class="dhead"><b id="dtitle"></b><span id="dpct"></span></div>
         <div class="dbar" id="dbar" role="img"></div>
@@ -194,13 +198,20 @@ const mb = n => (n / 1048576 >= 1000 ? (n / 1073741824).toFixed(1) + ' GB' : Mat
 const iOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 function render(){
   $('count').textContent = items.length ? `${items.length} ${items.length === 1 ? 'memory' : 'memories'}` : '';
-  $('empty').hidden = items.length > 0;
+  $('empty').hidden = items.length > 0; phoneNote();
   const total = items.reduce((n, m) => n + (m.size || 0), 0);
   $('getall').hidden = items.length < 2; $('getall').textContent = `⬇ Download everything (${mb(total)})`;
   $('grid').innerHTML = items.map((m, i) => `<button type="button" class="tile${i === 0 && items.length > 4 ? ' lead' : ''}" data-i="${i}" aria-label="Open ${esc(m.caption || (m.kind === 'video' ? 'video' : 'photo'))} ${i + 1}">
     ${thumbUrl(m) ? `<img loading="lazy" alt="" src="${thumbUrl(m)}">` : '<span class="ph" aria-hidden="true">▶</span>'}
-    ${m.kind === 'video' ? '<span class="play">▶ Video</span>' : ''}${m.caption ? `<span class="cap">${esc(m.caption)}</span>` : ''}</button>`).join('');
+    ${EDIT && m.phone ? '<span class="pbadge">📱 Phone</span>' : ''}${m.kind === 'video' ? '<span class="play">▶ Video</span>' : ''}${m.caption ? `<span class="cap">${esc(m.caption)}</span>` : ''}</button>`).join('');
 }
+function phoneNote(){ if (!EDIT) return; const n = items.filter(m => m.phone).length; $('phonebox').hidden = !n;
+  $('phonetxt').textContent = `📱 ${n} photo${n === 1 ? '' : 's'} sent from phones in Round 2 (marked “Phone”). Tested before the show? Clear them here. On the night, they save here by themselves.`;
+  const b = $('phoneclear'); b.dataset.sure = ''; b.textContent = 'Delete all phone photos'; }
+$('phoneclear').addEventListener('click', async () => { const b = $('phoneclear'); const n = items.filter(m => m.phone).length; if (!n) return;
+  if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = `Tap again to delete ${n} phone photo${n === 1 ? '' : 's'}`; return; }
+  try { const r = await fetch('phone-clear', {method: 'POST'}); if (!r.ok) throw 0; const d = await r.json();
+    items = items.filter(m => !m.phone); render(); await refresh(); status(`Deleted ${d.deleted} phone photo${d.deleted === 1 ? '' : 's'}.`); } catch (x) { status('The phone photos could not be deleted. Try again.'); } });
 $('grid').addEventListener('click', e => { const t = e.target.closest('.tile'); if (t) openLb(+t.dataset.i); });
 
 async function refresh(){
