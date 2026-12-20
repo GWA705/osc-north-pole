@@ -28,9 +28,14 @@ const PHOTOS = require('./photostore')({ SHOW, dataDir: path.dirname(VS.STORE.di
 const BOARD = require('./board')({ SHOW, VS, REC, DROP });
 const BACKUP = require('./backupstore')({ SHOW, VS, REC, DROP, KEEP, PHOTOS, dataDir: path.dirname(VS.STORE.dir) });
 const FXJS = fs.readFileSync(path.join(__dirname, 'public', 'fx.js'));
+// Phone remote for the show runner: /admin/<token>/remote/. It talks to the show laptop through this server.
+const REMOTE_PAGE = fs.readFileSync(path.join(__dirname, 'public', 'remote.html'), 'utf8');
+const RC_TOKEN = crypto.createHash('sha256').update('remote:' + HOST_KEY).digest('hex').slice(0, 16);
+const RC_CMDS = new Set(['next', 'back', 'replay', 'hush', 'voice', 'auto', 'goto']);
 const recPage = g => REC_PAGE.replace('/*__REC__*/', () => 'const REC = ' + JSON.stringify({ ...g, fx: SHOW.fx() }).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, c => '\\u' + c.charCodeAt(0).toString(16)) + ';');
 
-const game = { host: null, players: new Map(), mode: { mode: 'wait' }, scans: new Map(), teams: [] };
+const game = { host: null, players: new Map(), mode: { mode: 'wait' }, scans: new Map(), teams: [], remotes: new Set(), rcstate: null };
+const toRemotes = o => { for (const r of game.remotes) send(r, o); };
 const send = (ws, o) => { try { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); } catch (e) {} };
 const clean = (s, n) => String(s || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, n);
 const KINDS = new Set(['kid', 'you', 'grandma', 'grandpa', 'dave', 'baby']);
@@ -55,7 +60,9 @@ const server = http.createServer((req, res) => {
   if (kp && kp[1] === KEEP_TOKEN) { if (!kp[2]) { res.writeHead(301, { location: `/keep/${KEEP_TOKEN}/` }); return res.end(); }
     return KEEP.handle(req, res, keepSub(kp[2].split('/').slice(1)), false).catch(e => keepErr(res, e)); }
   const ar = u.pathname.match(/^\/admin\/([0-9a-f]{16})(?:\/|$)/);
-  if (ar && ar[1] === ADMIN_TOKEN) { const sub = u.pathname.split('/').slice(3); if (sub[0] === 'photos') { if (sub.length === 1) { res.writeHead(301, { location: `/admin/${ADMIN_TOKEN}/photos/` }); return res.end(); } return PHOTOS.handle(req, res, keepSub(sub.slice(1)), `/admin/${ADMIN_TOKEN}/`).catch(e => keepErr(res, e)); } if (sub[0] === 'backup.zip' && (req.method === 'GET' || req.method === 'HEAD')) return BACKUP.handle(req, res, u); if (sub[0] === 'drop') return DROP.handleAdmin(req, res, keepSub(sub.slice(1))).catch(e => keepErr(res, e)); if (sub[0] === 'keep') { if (sub.length === 1) { res.writeHead(301, { location: `/admin/${ADMIN_TOKEN}/keep/` }); return res.end(); } return KEEP.handle(req, res, keepSub(sub.slice(1)), true).catch(e => keepErr(res, e)); } if (['show', 'show-html', 'f', 'api'].includes(sub[0])) return SHOW(req, res, sub, `/admin/${ADMIN_TOKEN}/`).catch(e => { console.error(e.message); if (!res.headersSent) { res.writeHead(e.message === 'too big' ? 413 : 500, { 'content-type': 'application/json' }); res.end(JSON.stringify({ error: e.message })); } }); }
+  if (ar && ar[1] === ADMIN_TOKEN) { const sub = u.pathname.split('/').slice(3); if (sub[0] === 'photos') { if (sub.length === 1) { res.writeHead(301, { location: `/admin/${ADMIN_TOKEN}/photos/` }); return res.end(); } return PHOTOS.handle(req, res, keepSub(sub.slice(1)), `/admin/${ADMIN_TOKEN}/`).catch(e => keepErr(res, e)); } if (sub[0] === 'backup.zip' && (req.method === 'GET' || req.method === 'HEAD')) return BACKUP.handle(req, res, u); if (sub[0] === 'drop') return DROP.handleAdmin(req, res, keepSub(sub.slice(1))).catch(e => keepErr(res, e)); if (sub[0] === 'remote') { if (sub.length === 1) { res.writeHead(301, { location: `/admin/${ADMIN_TOKEN}/remote/` }); return res.end(); }
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-robots-tag': 'noindex', 'x-content-type-options': 'nosniff' }); return res.end(REMOTE_PAGE.replace('/*__RC__*/', () => 'const RC_TOKEN = ' + JSON.stringify(RC_TOKEN) + ';')); }
+  if (sub[0] === 'keep') { if (sub.length === 1) { res.writeHead(301, { location: `/admin/${ADMIN_TOKEN}/keep/` }); return res.end(); } return KEEP.handle(req, res, keepSub(sub.slice(1)), true).catch(e => keepErr(res, e)); } if (['show', 'show-html', 'f', 'api'].includes(sub[0])) return SHOW(req, res, sub, `/admin/${ADMIN_TOKEN}/`).catch(e => { console.error(e.message); if (!res.headersSent) { res.writeHead(e.message === 'too big' ? 413 : 500, { 'content-type': 'application/json' }); res.end(JSON.stringify({ error: e.message })); } }); }
   if (ar && ar[1] === ADMIN_TOKEN && req.method === 'GET') { const base = 'https://' + String(req.headers.host || '').replace(/[^a-z0-9.:-]/gi, ''); const links = {}; for (const g of Object.keys(REC)) links[g] = `${base}/rec/${REC_TOKEN}/${g}`; links.__keep = `${base}/keep/${KEEP_TOKEN}/`; links.__keepN = KEEP.count(); links.__backup = BACKUP.summary(); links.__boardFn = BOARD.render; links.__photos = PHOTOS.summary(); links.__disk = KEEP.disk(); links.__drop = `${base}/drop/${DROP_TOKEN}/`; links.__dropSum = DROP.summary(); try { return VS.handleAdmin(req, res, u, REC, links); } catch (e) { console.error(e); res.writeHead(500); return res.end('error'); } }
   const rm = u.pathname.match(/^\/rec\/([0-9a-f]{10})\/([a-z]{1,12})$/);
   if (rm && rm[1] === REC_TOKEN && Object.prototype.hasOwnProperty.call(REC, rm[2])) {
@@ -79,12 +86,23 @@ wss.on('connection', ws => {
     if (m.t === 'host') {
       if (m.key !== HOST_KEY) return send(ws, { t: 'denied' });
       if (game.host && game.host !== ws) { send(game.host, { t: 'replaced' }); try { game.host.close(); } catch (e) {} }
-      game.host = ws; ws.role = 'host'; if (m.teams) game.teams = cleanTeams(m.teams); send(ws, { t: 'hosted', code: CODE }); pushRoster(); broadcast({ t: 'hoston', on: true }); for (const c of wss.clients) if (c.codeOk && c.role !== 'host') send(c, { t: 'teams', teams: game.teams, host: true }); return;
+      game.host = ws; ws.role = 'host'; if (m.teams) game.teams = cleanTeams(m.teams); send(ws, { t: 'hosted', code: CODE }); pushRoster(); toRemotes({ t: 'rchost', on: true }); if (game.remotes.size) send(ws, { t: 'rchello' }); broadcast({ t: 'hoston', on: true }); for (const c of wss.clients) if (c.codeOk && c.role !== 'host') send(c, { t: 'teams', teams: game.teams, host: true }); return;
     }
     if (ws.role === 'host') {
       if (m.t === 'mode') { game.mode = m.mode && typeof m.mode === 'object' ? m.mode : { mode: 'watch' }; broadcast({ t: 'mode', mode: game.mode }); }
       else if (m.t === 'scanres') { const s = game.scans.get(m.sid); if (s) { send(s, { t: 'scanres', ok: !!m.ok, msg: clean(m.msg, 160), n: m.n }); game.scans.delete(m.sid); } }
+      else if (m.t === 'rcstate') { const j = JSON.stringify(m.s || null); if (j.length < 30000) { game.rcstate = m.s; toRemotes({ t: 'rcstate', s: m.s }); } }
       else if (m.t === 'reset') { for (const p of game.players.values()) send(p.ws, { t: 'reset' }); game.players.clear(); pushRoster(); }
+      return;
+    }
+    // ---------- the show runner's phone remote ----------
+    if (m.t === 'remote') {
+      if (m.tok !== RC_TOKEN) return send(ws, { t: 'denied' });
+      ws.role = 'remote'; game.remotes.add(ws); send(ws, { t: 'rcready', host: !!game.host });
+      if (game.host && game.rcstate) send(ws, { t: 'rcstate', s: game.rcstate }); toHost({ t: 'rchello' }); return;
+    }
+    if (ws.role === 'remote') {
+      if (m.t === 'rc' && RC_CMDS.has(m.cmd)) { if (!game.host) return send(ws, { t: 'rchost', on: false }); toHost({ t: 'rc', cmd: m.cmd, i: Math.max(0, Math.min(999, m.i | 0)) }); }
       return;
     }
     // ---------- phones ----------
@@ -117,7 +135,8 @@ wss.on('connection', ws => {
       send(ws, { t: 'photook', saved }); } else send(ws, { t: 'photobad' }); }
   });
   ws.on('close', () => {
-    if (ws === game.host) { game.host = null; broadcast({ t: 'hoston', on: false }); }
+    if (ws === game.host) { game.host = null; game.rcstate = null; broadcast({ t: 'hoston', on: false }); toRemotes({ t: 'rchost', on: false }); }
+    else if (ws.role === 'remote') game.remotes.delete(ws);
     else if (ws.role === 'phone') pushRoster();
   });
 });

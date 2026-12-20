@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Show remote"><meta name="theme-color" content="#060a24">
+<title>Show remote</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800;900&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#060a24;--panel:#0d1440;--line:#26307a;--ink:#f4f6ff;--soft:#b9c2ee;--gold:#ffcc4d;--red:#e0485f;--green:#56e0a4}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Nunito,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+body{min-height:100dvh;display:flex;flex-direction:column;padding:max(12px,env(safe-area-inset-top)) 16px 0}
+header{display:flex;align-items:center;gap:10px;justify-content:space-between}
+h1{font:400 22px "Lilita One",Nunito,sans-serif;margin:0;color:var(--gold)}
+.pill{font:900 12px Nunito,sans-serif;padding:5px 10px;border-radius:999px;border:1px solid var(--line);color:var(--soft);white-space:nowrap}
+.pill.ok{color:#08251a;background:var(--green);border-color:transparent}
+.pill.wait{color:#241800;background:var(--gold);border-color:transparent}
+.pill.bad{color:#fff;background:var(--red);border-color:transparent}
+main{flex:1;display:flex;flex-direction:column;gap:12px;padding:14px 0 12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.scene{font:900 12px Nunito,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--gold);display:flex;justify-content:space-between;gap:10px}
+.scene span{color:var(--soft);letter-spacing:0;text-transform:none;font-weight:800}
+.who{font:900 13px Nunito,sans-serif;color:var(--soft);margin-top:10px}
+.line{font:800 20px/1.35 Nunito,sans-serif;margin-top:2px}
+.line.none{color:var(--soft);font-weight:700;font-size:16px}
+.note{margin-top:12px;padding:10px 12px;border-left:4px solid var(--gold);background:rgba(255,204,77,.08);border-radius:8px;font-weight:800;color:#ffe7a8}
+.up{color:var(--soft);font-size:14px}
+.up b{color:var(--ink)}
+.up .l{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tools{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.tool{min-height:56px;border-radius:14px;border:1px solid var(--line);background:#141c55;color:var(--ink);font:800 12px Nunito,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:6px 4px}
+.tool i{font-style:normal;font-size:18px}
+.tool.on{border-color:var(--green);color:var(--green)}
+details{background:var(--panel);border:1px solid var(--line);border-radius:16px}
+summary{cursor:pointer;padding:12px 16px;font-weight:900;color:var(--gold);list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:" ▾";color:var(--soft)}
+details[open] summary::after{content:" ▴"}
+ol{margin:0;padding:0 8px 10px;list-style:none;display:grid;gap:4px}
+ol button{width:100%;text-align:left;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid transparent;background:transparent;color:var(--ink);font:800 15px Nunito,sans-serif}
+ol button.cur{border-color:var(--gold);color:var(--gold)}
+ol button.sure{background:var(--gold);color:#241800}
+.pad{position:sticky;bottom:0;display:grid;grid-template-columns:1fr 2.2fr;gap:10px;padding:12px 0 max(14px,env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 22%)}
+.pad button{border:0;border-radius:20px;font:400 28px "Lilita One",Nunito,sans-serif;min-height:112px;touch-action:manipulation}
+#back{background:#1a2366;color:var(--ink);border:1px solid var(--line)}
+#next{background:var(--gold);color:#241800;box-shadow:0 8px 30px rgba(255,204,77,.25)}
+.pad button:active{transform:scale(.97)}
+.pad button:disabled{opacity:.4}
+.flash{animation:fl .5s}
+@keyframes fl{from{box-shadow:0 0 0 6px var(--green)}to{box-shadow:0 0 0 0 transparent}}
+#cover{position:fixed;inset:0;background:rgba(6,10,36,.94);display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;z-index:5}
+#cover[hidden],[hidden]{display:none}
+#cover h2{font:400 26px "Lilita One",Nunito,sans-serif;color:var(--gold);margin:0 0 8px}
+#cover p{color:var(--soft);margin:0 auto;max-width:32ch;font-weight:700}
+.tip{color:var(--soft);font-size:13px;text-align:center;margin:0}
+@media (prefers-reduced-motion:reduce){.flash{animation:none}.pad button:active{transform:none}}
+</style></head><body>
+<header><h1>🎄 Show remote</h1><span class="pill" id="pill">Connecting…</span></header>
+<main>
+  <section class="card" aria-live="polite">
+    <div class="scene"><b id="scene">—</b><span id="step"></span></div>
+    <div class="who" id="who"></div>
+    <div class="line none" id="line">Waiting for the show…</div>
+    <div class="note" id="note" hidden></div>
+  </section>
+  <section class="card up" id="upcard"><div><b>Coming up:</b> <span id="upscene"></span></div><div class="l" id="upline"></div></section>
+  <div class="tools">
+    <button type="button" class="tool" data-cmd="replay"><i>↺</i>Replay</button>
+    <button type="button" class="tool" data-cmd="hush"><i>🔇</i>Stop sound</button>
+    <button type="button" class="tool" id="tvoice" data-cmd="voice"><i>🗣️</i><span>Voices</span></button>
+    <button type="button" class="tool" id="tauto" data-cmd="auto"><i>⏩</i><span>Auto-play</span></button>
+  </div>
+  <details id="jump"><summary>Jump to a scene</summary><ol id="scenes"></ol></details>
+  <p class="tip">Keep this page private. Tip: Share → Add to Home Screen, and it opens like an app.</p>
+</main>
+<div class="pad"><button type="button" id="back" data-cmd="back" aria-label="Back one step">◀ Back</button><button type="button" id="next" data-cmd="next" aria-label="Next step">Next ▶</button></div>
+<div id="cover"><div><h2 id="ctitle">Connecting…</h2><p id="ctext">One moment.</p></div></div>
+<script>
+/*__RC__*/
+const $ = id => document.getElementById(id);
+let ws = null, retry = 0, hostOn = false, S = null, sureAt = -1, sureT = null, lock = null;
+function cover(title, text){ $('cover').hidden = !title; if (title) { $('ctitle').textContent = title; $('ctext').textContent = text || ''; } }
+function pill(cls, t){ const p = $('pill'); p.className = 'pill ' + cls; p.textContent = t; }
+function connect(){
+  try { ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/ws'); } catch (e) { return later(); }
+  ws.onopen = () => { retry = 0; ws.send(JSON.stringify({ t: 'remote', tok: RC_TOKEN })); };
+  ws.onclose = () => { ws = null; render(); later(); };
+  ws.onerror = () => {};
+  ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } msg(m); };
+}
+function later(){ setTimeout(connect, Math.min(8000, 700 * 2 ** retry++)); }
+function msg(m){
+  if (m.t === 'denied') { cover('This remote link is out of date', 'Open the remote again from North Pole HQ.'); ws && ws.close(); return; }
+  if (m.t === 'rcready' || m.t === 'rchost') { hostOn = m.host !== undefined ? m.host : m.on; if (!hostOn) S = null; render(); }
+  if (m.t === 'rcstate') { const old = S; S = m.s; hostOn = true; if (old && S && old.idx !== S.idx) { $('next').classList.remove('flash'); void $('next').offsetWidth; $('next').classList.add('flash'); } render(); }
+}
+function render(){
+  if (!ws || ws.readyState !== 1) { pill('bad', 'Offline · retrying'); }
+  else if (!hostOn) pill('wait', 'Show laptop not connected');
+  else pill('ok', 'Connected to the show');
+  if (!hostOn) cover('Waiting for the show laptop', 'Open the show on the laptop (North Pole HQ → Open the show). This remote connects by itself.');
+  else if (!S) cover('Connecting to the show…', 'One moment.');
+  else if (!S.started) cover('Almost ready', 'Press “Start the show” on the laptop. After that, this phone runs the show.');
+  else cover('');
+  const ok = hostOn && S && S.started; $('next').disabled = !ok; $('back').disabled = !ok || !S.idx;
+  if (!S) return;
+  $('scene').textContent = S.scene || ''; $('step').textContent = `Step ${S.idx + 1} of ${S.n}`;
+  $('who').textContent = S.who ? S.who + ' says' : '';
+  const ln = $('line'); ln.textContent = S.line || 'No one speaks on this step. Press Next when you are ready.'; ln.className = 'line' + (S.line ? '' : ' none');
+  $('note').hidden = !S.note; $('note').textContent = S.note ? '👉 ' + S.note : '';
+  $('upcard').hidden = S.idx + 1 >= S.n;
+  $('upscene').textContent = S.next || ''; $('upline').textContent = S.nextLine ? `${S.nextWho}: “${S.nextLine}”` : '';
+  $('tvoice').classList.toggle('on', !!S.voice); $('tvoice').querySelector('span').textContent = S.voice ? 'Voices on' : 'Voices off';
+  $('tauto').classList.toggle('on', !!S.auto); $('tauto').querySelector('span').textContent = S.auto ? 'Auto on' : 'Auto off';
+  if (Array.isArray(S.scenes)) { const ol = $('scenes'); const html = S.scenes.map(x => `<li><button type="button" data-go="${x.i}"></button></li>`).join('');
+    if (ol.dataset.k !== String(S.scenes.length)) { ol.innerHTML = html; ol.dataset.k = String(S.scenes.length); }
+    const cur = S.scenes.filter(x => x.i <= S.idx).pop();
+    ol.querySelectorAll('button').forEach((b, k) => { const x = S.scenes[k]; const sure = +b.dataset.go === sureAt; b.textContent = sure ? `Tap again to jump to ${x.t}` : x.t; b.classList.toggle('cur', cur === x); b.classList.toggle('sure', sure); }); }
+}
+function send(cmd, i){ if (!ws || ws.readyState !== 1 || !hostOn) return; ws.send(JSON.stringify({ t: 'rc', cmd, i })); if (navigator.vibrate) navigator.vibrate(20); keepAwake(); }
+document.addEventListener('click', e => {
+  const g = e.target.closest('[data-go]');
+  if (g) { const i = +g.dataset.go; if (sureAt === i) { sureAt = -1; send('goto', i); $('jump').open = false; } else { sureAt = i; clearTimeout(sureT); sureT = setTimeout(() => { sureAt = -1; render(); }, 4000); } render(); return; }
+  const b = e.target.closest('[data-cmd]'); if (b && !b.disabled) send(b.dataset.cmd);
+});
+async function keepAwake(){ try { if ('wakeLock' in navigator && !lock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } } catch (e) {} }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { keepAwake(); if (!ws) { retry = 0; connect(); } } });
+connect(); render();
+</script>
+</body></html>
