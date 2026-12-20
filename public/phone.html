@@ -60,6 +60,12 @@ input.code{letter-spacing:.3em;text-transform:uppercase;font:400 34px "Lilita On
 .link{all:unset;color:var(--muted);text-decoration:underline;cursor:pointer;font-size:14px}
 .err{color:#ffb3b3;min-height:1.4em}
 .photo{width:100%;border-radius:12px}
+.bell.small{width:min(40vw,150px);font-size:60px;margin-top:6px}
+.micbtn{font-size:20px;padding:18px 22px;width:100%}
+.mic{width:100%;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15);border-radius:16px;padding:14px}
+.mtitle{font-weight:900}.mbar{height:22px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden;margin:10px 0 6px}
+.mbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#56e0a4,#ffcc4d,#ff6b6b);transition:width .1s}
+.mhint{font:900 20px/1.2 system-ui,sans-serif;color:#ffcc4d}.mnote{font-size:13px;opacity:.75;margin:8px 0 0}
 @media (prefers-reduced-motion:reduce){.bell.hit{animation:none}}
 </style>
 </head><body>
@@ -143,6 +149,25 @@ function connect(){
   ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } onMsg(m); };
 }
 function later(){ setTimeout(connect, Math.min(8000, 800 * 2 ** retry++)); }
+// ---------- sing into the phone: only a loudness number (0 to 1) goes to the TV, a few times a second ----------
+const SM = { on:false, err:'', stream:null, ctx:null, lv:0, floor:0.02, t:null, raf:0 };
+async function micGo(){
+  SM.err = '';
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false, noiseSuppression:false, autoGainControl:false}});
+    const ctx = new (window.AudioContext || window.webkitAudioContext)(); try { await ctx.resume(); } catch (e) {}
+    const an = ctx.createAnalyser(); an.fftSize = 1024; ctx.createMediaStreamSource(stream).connect(an); const buf = new Float32Array(an.fftSize);
+    Object.assign(SM, { on:true, stream, ctx, lv:0 });
+    const loop = () => { if (!SM.on) return; an.getFloatTimeDomainData(buf); let s = 0; for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i]; const rms = Math.sqrt(s / buf.length);
+      SM.floor = Math.min(SM.floor * 1.0015 + 0.00002, Math.max(rms, 0.002)); const lv = Math.max(0, Math.min(1, (rms - SM.floor * 1.4) / 0.07)); SM.lv = SM.lv * 0.7 + lv * 0.3;
+      const b = $('mlv'); if (b) { b.style.width = Math.round(SM.lv * 100) + '%'; const h = $('mhint'); if (h) h.textContent = SM.lv > 0.6 ? 'AMAZING! Keep going!' : SM.lv > 0.25 ? 'Good! LOUDER!' : 'Louder!'; }
+      SM.raf = requestAnimationFrame(loop); };
+    loop(); SM.t = setInterval(() => { if (mode.mode === 'sing') sendj({t:'sing', lv: Math.round(SM.lv * 100) / 100}); }, 200);
+  } catch (e) { micStop(); SM.err = 'The microphone didn’t start. Tap the bell instead!'; }
+  render();
+}
+function micStop(){ SM.on = false; clearInterval(SM.t); cancelAnimationFrame(SM.raf); try { SM.stream && SM.stream.getTracks().forEach(t => t.stop()); } catch (e) {} try { SM.ctx && SM.ctx.close(); } catch (e) {} SM.stream = SM.ctx = null; SM.lv = 0; }
+document.addEventListener('click', e => { if (e.target.closest('#micgo')) micGo(); });
 function sendj(o){ if (ws && ws.readyState === 1) { ws.send(JSON.stringify(o)); return true; } return false; }
 function join(){ if (!me.elf) me.elf = elfName(me.name, me.team); sendj({t:'join', code:me.code, team:me.team, name:me.name || '', elf:me.elf, pid:me.pid}); }
 function badge(){ const b = $('badge'); if (!me.team && !TAG) { b.hidden = true; return; } b.hidden = false; b.classList.toggle('off', !connected);
@@ -153,7 +178,7 @@ function onMsg(m){
   else if (m.t === 'badteam') { setTeams(m.teams); me.team = null; joined = false; store.set(me); joinError = 'Pick your team again.'; render(); }
   else if (m.t === 'joined') { joined = true; me.pid = m.pid; store.set(me); hostOn = m.host; badge(); render(); }
   else if (m.t === 'badcode') { me.code = ''; store.set(me); joinError = 'That code didn’t work. Check the TV and try again.'; render(); }
-  else if (m.t === 'mode') { const was = mode; mode = m.mode || {mode:'watch'}; if (mode.mode !== was.mode || mode.n !== was.n || mode.key !== was.key) { local = {}; } render(); }
+  else if (m.t === 'mode') { const was = mode; mode = m.mode || {mode:'watch'}; if (mode.mode !== 'sing' && SM.on) micStop(); if (mode.mode !== was.mode || mode.n !== was.n || mode.key !== was.key) { local = {}; } render(); }
   else if (m.t === 'scanres') { scanRes = m; render(); if (m.ok && navigator.vibrate) navigator.vibrate([80, 60, 160]); }
   else if (m.t === 'photook') { local.photo = 'sent'; local.saved = !!m.saved; render(); }
   else if (m.t === 'photobad') { local.photo = 'bad'; render(); }
@@ -194,7 +219,11 @@ function render(){
     return;
   }
   if (M === 'sing') {
-    app.innerHTML = `<small>Christmas Spirit</small><div class="big">SING! And tap the bell!</div><button type="button" class="bell" id="bell" aria-label="Ring the bell">🔔</button><div class="count" id="jc">${local.j || 0} jingles</div>`;
+    app.innerHTML = `<small>Christmas Spirit</small><div class="big">SING!</div>
+      ${SM.on ? `<div class="mic on"><div class="mtitle">🎤 Your phone is listening</div><div class="mbar"><i id="mlv"></i></div><div class="mhint" id="mhint">Louder!</div></div>`
+        : `<button type="button" class="btn micbtn" id="micgo">🎤 Sing into your phone</button>${SM.err ? `<div class="no">${esc(SM.err)}</div>` : ''}`}
+      <p class="mnote">Your phone only measures how loud you sing. Nothing is recorded or sent.</p>
+      <button type="button" class="bell small" id="bell" aria-label="Ring the bell">🔔</button><div class="count" id="jc">${local.j || 0} jingles</div>`;
     return;
   }
   if (M === 'gift') {

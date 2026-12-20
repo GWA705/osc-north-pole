@@ -128,6 +128,7 @@ wss.on('connection', ws => {
     const p = ws.pid && game.players.get(ws.pid); if (!p || p.ws !== ws) return;
     if (m.t === 'answer') toHost({ t: 'answer', pid: p.pid, team: p.team, n: m.n, choice: clean(m.choice, 40) });
     else if (m.t === 'vote') { if (m.v === 'naughty' || m.v === 'nice') toHost({ t: 'vote', pid: p.pid, team: p.team, v: m.v }); }
+    else if (m.t === 'sing') { const now = Date.now(); if (now - (p.lastSing || 0) >= 120) { p.lastSing = now; toHost({ t: 'sing', pid: p.pid, team: p.team, lv: Math.max(0, Math.min(1, +m.lv || 0)) }); } }
     else if (m.t === 'jingle') toHost({ t: 'jingle', n: Math.max(1, Math.min(10, +m.n || 1)), team: p.team });
     else if (m.t === 'photo') { if (typeof m.data === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(m.data) && m.data.length < 3.9e6) { toHost({ t: 'photo', data: m.data, team: p.team, name: p.name });
       let saved = false; const now = Date.now(); if (now - (p.lastPhoto || 0) > 2500) { p.lastPhoto = now;
