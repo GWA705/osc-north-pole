@@ -146,7 +146,7 @@ function render(){
   }
   if (M === 'recreate') {
     app.innerHTML = `<small>Round 2 · Recreate the photo</small><div class="big">Strike the pose!</div>
-      ${local.photo === 'sent' ? '<div class="ok">📸 It’s on the TV!</div><p>${local.saved ? 'Saved in the family album too. ' : ''}Take another one to replace it.</p>' : local.photo === 'bad' ? '<div class="no">That photo didn’t send. Try again.</div>' : local.photo === 'busy' ? '<p>Sending…</p>' : '<p>When everyone is in place, take the photo here and it goes straight to the TV.</p>'}
+      ${local.photo === 'sent' ? `<div class="ok">📸 It’s on the TV!</div><p>${local.saved ? 'Saved in the family album too. ' : ''}Take another one to replace it.</p>` : local.photo === 'bad' ? '<div class="no">That photo didn’t send. Try again.</div>' : local.photo === 'busy' ? '<p>Sending…</p>' : '<p>When everyone is in place, take the photo here and it goes straight to the TV.</p>'}
       <label class="btn" for="cam">📸 Take the photo</label><input id="cam" type="file" accept="image/*" capture="environment" hidden>`;
     return;
   }
