@@ -33,6 +33,11 @@ main{flex:1;display:flex;flex-direction:column;gap:12px;padding:14px 0 12px}
 .tool{min-height:56px;border-radius:14px;border:1px solid var(--line);background:#141c55;color:var(--ink);font:800 12px Nunito,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:6px 4px}
 .tool i{font-style:normal;font-size:18px}
 .tool.on{border-color:var(--green);color:var(--green)}
+.gary{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.gbtn{min-height:64px;border-radius:14px;border:1px solid var(--line);background:#2a1f5c;color:var(--ink);font:900 15px Nunito,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:6px}
+.gbtn small{font:700 12px Nunito,sans-serif;color:var(--soft)}
+.gbtn:disabled{opacity:.4}
+#hint:not(:disabled){border-color:var(--gold);background:#3b2f10}
 details{background:var(--panel);border:1px solid var(--line);border-radius:16px}
 summary{cursor:pointer;padding:12px 16px;font-weight:900;color:var(--gold);list-style:none}
 summary::-webkit-details-marker{display:none}
@@ -71,6 +76,10 @@ ol button.sure{background:var(--gold);color:#241800}
     <button type="button" class="tool" data-cmd="hush"><i>🔇</i>Stop sound</button>
     <button type="button" class="tool" id="tvoice" data-cmd="voice"><i>🗣️</i><span>Voices</span></button>
     <button type="button" class="tool" id="tauto" data-cmd="auto"><i>⏩</i><span>Auto-play</span></button>
+  </div>
+  <div class="gary">
+    <button type="button" class="gbtn" id="hint" data-cmd="hint" disabled><span>💡 Hunt hint</span><small id="hintsub">During the hunt</small></button>
+    <button type="button" class="gbtn" id="gcover" data-cmd="cover"><span>🙊 Gary covers</span><small>Stalls for you</small></button>
   </div>
   <details id="jump"><summary>Jump to a scene</summary><ol id="scenes"></ol></details>
   <p class="tip">Keep this page private. Tip: Share → Add to Home Screen, and it opens like an app.</p>
@@ -114,6 +123,8 @@ function render(){
   $('upscene').textContent = S.next || ''; $('upline').textContent = S.nextLine ? `${S.nextWho}: “${S.nextLine}”` : '';
   $('tvoice').classList.toggle('on', !!S.voice); $('tvoice').querySelector('span').textContent = S.voice ? 'Voices on' : 'Voices off';
   $('tauto').classList.toggle('on', !!S.auto); $('tauto').querySelector('span').textContent = S.auto ? 'Auto on' : 'Auto off';
+  const H = S.hunt; $('hint').disabled = !ok || !H; $('gcover').disabled = !ok;
+  $('hintsub').textContent = !H ? 'During the hunt' : H.left <= 0 ? 'Out of hints: one more nudge' : H.next == null ? 'Now' : `Auto hint in ${Math.floor(H.next / 60)}:${String(H.next % 60).padStart(2, '0')} · ${H.left} left`;
   if (Array.isArray(S.scenes)) { const ol = $('scenes'); const html = S.scenes.map(x => `<li><button type="button" data-go="${x.i}"></button></li>`).join('');
     if (ol.dataset.k !== String(S.scenes.length)) { ol.innerHTML = html; ol.dataset.k = String(S.scenes.length); }
     const cur = S.scenes.filter(x => x.i <= S.idx).pop();

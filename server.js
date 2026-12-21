@@ -33,7 +33,7 @@ const REMOTE_PAGE = fs.readFileSync(path.join(__dirname, 'public', 'remote.html'
 const CERTS_PAGE = fs.readFileSync(path.join(__dirname, 'public', 'certs.html'), 'utf8');
 const CALLCHECK_PAGE = fs.readFileSync(path.join(__dirname, 'public', 'callcheck.html'), 'utf8');
 const RC_TOKEN = crypto.createHash('sha256').update('remote:' + HOST_KEY).digest('hex').slice(0, 16);
-const RC_CMDS = new Set(['next', 'back', 'replay', 'hush', 'voice', 'auto', 'goto']);
+const RC_CMDS = new Set(['next', 'back', 'replay', 'hush', 'voice', 'auto', 'goto', 'hint', 'cover']);
 const recPage = g => REC_PAGE.replace('/*__REC__*/', () => 'const REC = ' + JSON.stringify({ ...g, fx: SHOW.fx() }).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, c => '\\u' + c.charCodeAt(0).toString(16)) + ';');
 
 const game = { host: null, players: new Map(), mode: { mode: 'wait' }, scans: new Map(), teams: [], remotes: new Set(), rcstate: null };
