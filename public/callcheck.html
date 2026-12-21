@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>North Pole call check</title>
+<style>
+:root{--bg:#14203a;--ink:#fff;--gold:#ffd25e;--red:#d62839;--green:#2f8f6a;--sky:#7fd3ff;--panel:rgba(255,255,255,.08)}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%}
+body{background:radial-gradient(circle at 50% 0%,#2b3f6e,var(--bg) 70%);color:var(--ink);font:600 18px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;align-items:center;padding:16px;overflow-x:hidden}
+h1{font-size:clamp(26px,5vw,52px);margin:8px 0 0;color:var(--gold);text-align:center;letter-spacing:.01em}
+.sub{opacity:.85;text-align:center;margin:4px 0 14px;max-width:760px}
+#stage{flex:none;width:min(960px,100%);aspect-ratio:16/9;border-radius:18px;border:4px solid #fff;position:relative;overflow:hidden;background:linear-gradient(180deg,var(--sky) 0 55%,var(--green) 55%)}
+.bars{position:absolute;left:0;right:0;top:0;height:14%;display:flex}.bars i{flex:1}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;transition:opacity .12s}
+#flash.on{opacity:1;transition:none}
+#big{position:absolute;inset:0;display:grid;place-items:center;text-align:center;font-weight:900;color:#14203a}
+#big b{display:block;font-size:clamp(60px,16vw,170px);line-height:1}
+#big span{display:block;font-size:clamp(16px,3vw,30px);margin-top:6px}
+#sweep{position:absolute;bottom:6%;left:0;width:10%;height:5%;background:var(--red);border-radius:8px}
+#phase{position:absolute;left:12px;top:16%;background:rgba(0,0,0,.6);color:#fff;font-size:clamp(13px,2vw,18px);padding:6px 12px;border-radius:10px}
+.go{margin:16px 0;font:800 22px system-ui;padding:14px 28px;border-radius:14px;border:0;background:var(--gold);color:#14203a;cursor:pointer}
+.go:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;width:min(960px,100%)}
+.card{background:var(--panel);border-radius:14px;padding:12px 16px}
+.card h2{margin:4px 0 8px;font-size:20px;color:var(--gold)}
+.card ol{margin:0;padding-left:22px}.card li{margin:6px 0}
+.card li.now{color:var(--gold)}
+small{opacity:.75}
+</style></head><body>
+<h1>🎄 North Pole call check</h1>
+<p class="sub">A 2-minute test for the video call. Share <b>this tab</b> in the call, press Start, and ask the other side what they see and hear.</p>
+<div id="stage" aria-live="polite">
+  <div class="bars"><i style="background:#fff"></i><i style="background:#ffd25e"></i><i style="background:#7fd3ff"></i><i style="background:#2f8f6a"></i><i style="background:#c2477a"></i><i style="background:#d62839"></i><i style="background:#3a6fd8"></i><i style="background:#000"></i></div>
+  <div id="flash"></div>
+  <div id="big"><div><b id="num">Ready</b><span id="msg">Press Start below</span></div></div>
+  <div id="phase">Not started</div>
+  <div id="sweep"></div>
+</div>
+<button class="go" id="go" type="button">▶ Start the 2-minute check</button>
+<div class="cols">
+  <div class="card"><h2>What the other side checks</h2><ol id="steps">
+    <li data-p="0"><b>0:00–0:30 Beeps.</b> Do you hear a beep each second? Does the screen flash white at the <i>same moment</i> as the beep?</li>
+    <li data-p="1"><b>0:30–1:00 Music.</b> Is the music smooth, with no robot sound or gaps?</li>
+    <li data-p="2"><b>1:00–1:30 Quiet.</b> The show is silent. The room device says hello. Do you hear the room clearly, with no echo of the beeps?</li>
+    <li data-p="3"><b>1:30–2:00 Loud and soft.</b> Do you hear the loud chords and the soft ones? Is the red block sliding smoothly?</li>
+  </ol></div>
+  <div class="card"><h2>If something is wrong</h2><ol>
+    <li><b>No sound at all:</b> stop sharing, share again, pick <b>this Chrome tab</b> and keep “Also share tab audio” on.</li>
+    <li><b>Sound twice or an echo:</b> mute the microphone on the device that sits next to the TV while the show plays.</li>
+    <li><b>Flash and beep far apart:</b> normal up to about half a second. Much more? Use a wired connection or move closer to the Wi-Fi.</li>
+    <li><b>Choppy picture:</b> close other tabs and apps, and stop any big downloads.</li>
+  </ol><small>Nothing is recorded. This page only makes sounds and pictures.</small></div>
+</div>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+let AC = null, t0 = 0, raf = 0, timers = [];
+function tone(f, d, type, vol, when){ const t = AC.currentTime + (when || 0); const o = AC.createOscillator(), g = AC.createGain(); o.type = type || 'sine'; o.frequency.setValueAtTime(f, t); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || .2, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + d + .05); }
+const N = { E4:329.6, F4:349.2, G4:392, C4:261.6, D4:293.7, A4:440, B4:493.9, C5:523.3, D5:587.3, E5:659.3 };
+// Jingle Bells (traditional, public domain), first two lines
+const SONG = 'E4 E4 E4- E4 E4 E4- E4 G4 C4 D4 E4-- F4 F4 F4 F4 F4 E4 E4 E4 E4 D4 D4 E4 D4- G4-'.split(' ');
+function playSong(){ let t = 0; const beat = .28; for (const n of SONG) { const len = (n.match(/-/g) || []).length + 1; const k = n.replace(/-/g, ''); tone(N[k], beat * len * .9, 'triangle', .22, t); tone(N[k] / 2, beat * len * .9, 'sine', .08, t); t += beat * len; } return t; }
+function flash(){ const f = $('flash'); f.classList.add('on'); setTimeout(() => f.classList.remove('on'), 120); }
+function setPhase(p, label){ $('phase').textContent = label; document.querySelectorAll('#steps li').forEach(li => li.classList.toggle('now', +li.dataset.p === p)); }
+function loop(){ const el = (performance.now() - t0) / 1000; const left = Math.max(0, 120 - el);
+  $('num').textContent = Math.floor(left / 60) + ':' + String(Math.floor(left % 60)).padStart(2, '0');
+  $('sweep').style.left = (45 + 45 * Math.sin(el * 1.3)) + '%';
+  if (el < 120) raf = requestAnimationFrame(loop); else { $('num').textContent = 'Done'; $('msg').textContent = 'Ask the other side how it went'; setPhase(-1, 'Finished'); $('go').disabled = false; $('go').textContent = '↻ Run it again'; } }
+function at(s, fn){ timers.push(setTimeout(fn, s * 1000)); }
+$('go').addEventListener('click', () => {
+  if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); AC.resume();
+  timers.forEach(clearTimeout); timers = []; cancelAnimationFrame(raf);
+  $('go').disabled = true; $('go').textContent = 'Running…'; t0 = performance.now(); loop();
+  setPhase(0, '1 · Beeps + flash'); $('msg').textContent = 'Beep and flash together?';
+  for (let s = 0; s < 30; s++) at(s, () => { tone(s % 5 === 0 ? 1320 : 880, .12, 'sine', .3); flash(); });
+  at(30, () => { setPhase(1, '2 · Music'); $('msg').textContent = 'Is the music smooth?'; playSong(); });
+  at(45, () => { playSong(); });
+  at(60, () => { setPhase(2, '3 · Quiet: room says hello'); $('msg').textContent = 'Room device: unmute and say hello!'; });
+  at(90, () => { setPhase(3, '4 · Loud and soft'); $('msg').textContent = 'Loud… and soft'; });
+  for (let i = 0; i < 6; i++) at(90 + i * 5, () => { const v = i % 2 ? .04 : .35; [N.C4, N.E4, N.G4, N.C5].forEach((f, j) => tone(f, 1.6, 'triangle', v / 2, j * .02)); });
+});
+</script>
+</body></html>

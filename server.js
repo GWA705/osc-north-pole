@@ -31,6 +31,7 @@ const FXJS = fs.readFileSync(path.join(__dirname, 'public', 'fx.js'));
 // Phone remote for the show runner: /admin/<token>/remote/. It talks to the show laptop through this server.
 const REMOTE_PAGE = fs.readFileSync(path.join(__dirname, 'public', 'remote.html'), 'utf8');
 const CERTS_PAGE = fs.readFileSync(path.join(__dirname, 'public', 'certs.html'), 'utf8');
+const CALLCHECK_PAGE = fs.readFileSync(path.join(__dirname, 'public', 'callcheck.html'), 'utf8');
 const RC_TOKEN = crypto.createHash('sha256').update('remote:' + HOST_KEY).digest('hex').slice(0, 16);
 const RC_CMDS = new Set(['next', 'back', 'replay', 'hush', 'voice', 'auto', 'goto']);
 const recPage = g => REC_PAGE.replace('/*__REC__*/', () => 'const REC = ' + JSON.stringify({ ...g, fx: SHOW.fx() }).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, c => '\\u' + c.charCodeAt(0).toString(16)) + ';');
@@ -51,6 +52,7 @@ const keepSub = parts => { try { return parts.map(decodeURIComponent); } catch (
 const server = http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x');
   if (u.pathname === '/fx.js') { res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' }); return res.end(FXJS); }
+  if (u.pathname === '/call-check') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex', 'referrer-policy': 'no-referrer' }); return res.end(CALLCHECK_PAGE); }
   if (u.pathname === '/health') { res.writeHead(200, { 'content-type': 'text/plain', 'cache-control': 'no-store' }); return res.end('ok'); }
   const rr = u.pathname.match(/^\/rec\/([0-9a-f]{10})\/([a-z]{1,12})\/(?:sync|take\/[A-Z]\d{1,2})$/);
   if (rr && rr[1] === REC_TOKEN && Object.prototype.hasOwnProperty.call(REC, rr[2])) { try { return VS.handleReader(req, res, u, rr[2], REC[rr[2]].lines); } catch (e) { console.error(e); res.writeHead(500); return res.end('error'); } }
