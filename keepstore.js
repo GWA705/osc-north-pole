@@ -137,13 +137,13 @@ async function handle(req, res, sub, editor, base){
 // Marked phone: true so test shots can be cleared in one go from the editor before the show.
 function jpegSize(b){ let i = 2; while (i + 9 < b.length) { if (b[i] !== 0xFF) { i++; continue; } const k = b[i + 1], L = b.readUInt16BE(i + 2);
   if (k >= 0xC0 && k <= 0xCF && k !== 0xC4 && k !== 0xC8 && k !== 0xCC) return { h: b.readUInt16BE(i + 5), w: b.readUInt16BE(i + 7) }; i += 2 + L; } return { w: 0, h: 0 }; }
-function addPhone(buf, team){
+function addPhone(buf, team, cap){
   if (!Buffer.isBuffer(buf) || buf.length < 100 || buf[0] !== 0xFF || buf[1] !== 0xD8) return null;
   if (items.length >= MAX_ITEMS) return null; const sp = space(); if (sp.total && buf.length + KEEP_FREE > sp.free) return null;
   const id = 'm' + Date.now().toString(36) + crypto.randomBytes(3).toString('hex'), file = id + '.jpg';
   fs.writeFileSync(path.join(FILES, file), buf); const d = jpegSize(buf);
   const it = { id, file, ext: 'jpg', kind: 'image', size: buf.length, crc: (crcUpd(0xFFFFFFFF, buf) ^ 0xFFFFFFFF) >>> 0, w: d.w, h: d.h, taken: Date.now(), added: Date.now(),
-    caption: ('Tonight’s recreation' + (team ? ' · ' + team : '')).replace(/[\u0000-\u001f]/g, ' ').slice(0, 140), name: 'phone-photo.jpg', phone: true };
+    caption: ((cap || 'Tonight’s recreation') + (team ? ' · ' + team : '')).replace(/[\u0000-\u001f]/g, ' ').slice(0, 140), name: cap ? 'elf-selfie.jpg' : 'phone-photo.jpg', phone: true };
   items.push(it); save(); diskCache = null; return pub(it);
 }
 function clearPhone(){ const gone = items.filter(m => m.phone); items = items.filter(m => !m.phone); save(); diskCache = null;

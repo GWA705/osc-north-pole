@@ -177,7 +177,9 @@ function badge(){ const b = $('badge'); if (!me.team && !TAG) { b.hidden = true;
 function onMsg(m){
   if (m.t === 'teams') { setTeams(m.teams); hostOn = m.host; codeChecked = true; render(); }
   else if (m.t === 'badteam') { setTeams(m.teams); me.team = null; joined = false; store.set(me); joinError = 'Pick your team again.'; render(); }
-  else if (m.t === 'joined') { joined = true; me.pid = m.pid; store.set(me); hostOn = m.host; badge(); render(); }
+  else if (m.t === 'joined') { joined = true; me.pid = m.pid; store.set(me); hostOn = m.host; badge(); render(); if (me.selfie) sendj({t:'selfie', data:me.selfie, quiet:true}); }
+  else if (m.t === 'selfieok') { local.sf = 'ok'; render(); }
+  else if (m.t === 'selfiebad') { local.sf = 'bad'; render(); }
   else if (m.t === 'badcode') { me.code = ''; store.set(me); joinError = 'That code didn’t work. Check the TV and try again.'; render(); }
   else if (m.t === 'mode') { const was = mode; mode = m.mode || {mode:'watch'}; if (mode.mode !== 'sing' && SM.on) micStop(); if (mode.mode !== was.mode || mode.n !== was.n || mode.key !== was.key) { local = {}; } render(); }
   else if (m.t === 'scanres') { if (!TAG) { local.hres = {ok: !!m.ok, msg: m.msg}; if (m.ok) local.hname = ''; render(); if (m.ok && navigator.vibrate) navigator.vibrate([80, 60, 160]); return; } scanRes = m; render(); if (m.ok && navigator.vibrate) navigator.vibrate([80, 60, 160]); }
@@ -198,6 +200,16 @@ document.addEventListener('submit', e => { if (e.target.id !== 'hform') return; 
   const v = ($('hname') || {}).value || ''; local.hname = v; const n = deerNum(v);
   if (!n) { local.hres = {ok:false, msg: v.trim() ? 'Hmm, that’s not one of Santa’s reindeer. Check the name on the card!' : 'Type the name from the card first!'}; render(); return; }
   local.hres = {wait: true}; render(); if (!sendj({t:'scan', tag:String(n), pid:me.pid})) { local.hres = {ok:false, msg:'Not connected. Try again in a moment!'}; render(); } });
+/* Elf selfie: taken once on the phone, popped up on the TV on an elf body, saved to the family album */
+function faceOn(svg, src){ if (!src) return svg; const id = (svg.match(/clipPath id="([^"]+)"/) || [])[1]; if (!id) return svg;
+  const img = `<image href="${esc(src)}" x="42" y="34" width="116" height="116" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"/>`;
+  const hat = svg.indexOf('<path d="M40 64 Q52 4'); return hat > 0 ? svg.slice(0, hat) + img + svg.slice(hat) : svg.replace(/<\/svg>\s*$/, img + '</svg>'); }
+function myElf(T){ return faceOn(elf(T.k, {tunic:T.c}), me.selfie); }
+function selfieBtn(){ return me.selfie ? `<label class="link" for="selfie">📸 Retake my elf selfie</label><input id="selfie" type="file" accept="image/*" capture="user" hidden>${local.sf === 'busy' ? '<p>Sending…</p>' : local.sf === 'bad' ? '<div class="no">That selfie didn’t send. Try again!</div>' : local.sf === 'ok' ? '<div class="ok">📺 You’re on the TV!</div>' : ''}`
+  : `<label class="btn" for="selfie">📸 Take your elf selfie</label><input id="selfie" type="file" accept="image/*" capture="user" hidden><p class="mnote">Your face goes on your elf, pops up on the TV, and is saved in the family album.</p>${local.sf === 'busy' ? '<p>Sending…</p>' : local.sf === 'bad' ? '<div class="no">That selfie didn’t send. Try again!</div>' : ''}`; }
+async function makeSelfie(f){ const bmp = await createImageBitmap(f, {imageOrientation:'from-image'}); const S = 480;
+  const side = Math.min(bmp.width, bmp.height), sx = (bmp.width - side) / 2, sy = Math.max(0, (bmp.height - side) * .3);
+  const c = document.createElement('canvas'); c.width = S; c.height = S; c.getContext('2d').drawImage(bmp, sx, sy, side, side, 0, 0, S, S); return c.toDataURL('image/jpeg', .85); }
 let joinError = '', local = {}, scanRes = null, pickTeam = null, codeChecked = false;
 function render(){
   if (TAG) return renderScan();
@@ -244,14 +256,14 @@ function render(){
     return;
   }
   if (M === 'done') {
-    app.innerHTML = `<small>Mission accomplished</small><div class="elfbox">${elf(T.k, {tunic:T.c})}</div><div class="big">Christmas Eve is <span>saved!</span></div><p>Thank you, ${esc(me.elf)}. ${esc(mode.msg || 'Merry Christmas!')}</p>`;
+    app.innerHTML = `<small>Mission accomplished</small><div class="elfbox">${myElf(T)}</div><div class="big">Christmas Eve is <span>saved!</span></div><p>Thank you, ${esc(me.elf)}. ${esc(mode.msg || 'Merry Christmas!')}</p>`;
     return;
   }
   if (M === 'lobby') {
-    app.innerHTML = `<small>You're in!</small><div class="elfbox">${elf(T.k, {tunic:T.c})}</div><div class="big">You are<br><span>${esc(me.elf)}</span></div><p>${esc(T.n)} · ${esc(T.sub)}${me.name ? ' · ' + esc(me.name) : ''}</p><button type="button" class="link" data-switch>Wrong team? Switch</button>`;
+    app.innerHTML = `<small>You're in!</small><div class="elfbox">${myElf(T)}</div><div class="big">You are<br><span>${esc(me.elf)}</span></div>${selfieBtn()}<p>${esc(T.n)} · ${esc(T.sub)}${me.name ? ' · ' + esc(me.name) : ''}</p><button type="button" class="link" data-switch>Wrong team? Switch</button>`;
     return;
   }
-  app.innerHTML = `<small>${esc(T.n)}</small><div class="tv" aria-hidden="true">📺</div><div class="big">Eyes on the TV!</div><p>${M === 'wait' ? 'The show is about to begin.' : 'Your phone will light up when it’s your turn.'}</p><p style="font-size:14px">You are ${esc(me.elf)}</p>`;
+  app.innerHTML = `<small>${esc(T.n)}</small><div class="tv" aria-hidden="true">📺</div><div class="big">Eyes on the TV!</div><p>${M === 'wait' ? 'The show is about to begin.' : 'Your phone will light up when it’s your turn.'}</p><p style="font-size:14px">You are ${esc(me.elf)}</p>${me.selfie && local.sf !== 'ok' && local.sf !== 'busy' && local.sf !== 'bad' ? '' : selfieBtn()}`;
 }
 function renderJoin(){
   const t = pickTeam || me.team;
@@ -290,6 +302,8 @@ document.addEventListener('pointerdown', e => { const b = e.target.closest('#bel
   local.j = (local.j || 0) + 1; jq++; $('jc').textContent = local.j + ' jingles'; b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); if (navigator.vibrate) navigator.vibrate(15);
   if (!jt) jt = setTimeout(() => { sendj({t:'jingle', n:Math.min(10, jq)}); jq = 0; jt = null; }, 250); });
 document.addEventListener('change', async e => {
+  if (e.target.id === 'selfie' && e.target.files[0]) { const f = e.target.files[0]; local.sf = 'busy'; render();
+    try { const data = await makeSelfie(f); if (!sendj({t:'selfie', data})) throw 0; me.selfie = data; try { store.set(me); } catch (x) {} render(); } catch (x) { local.sf = 'bad'; render(); } return; }
   if (e.target.id !== 'cam' || !e.target.files[0]) return; const f = e.target.files[0]; local.photo = 'busy'; render();
   try { const bmp = await createImageBitmap(f, {imageOrientation:'from-image'}); const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
     const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k); c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
