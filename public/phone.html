@@ -68,6 +68,9 @@ input.code{letter-spacing:.3em;text-transform:uppercase;font:400 34px "Lilita On
 .mhint{font:900 20px/1.2 system-ui,sans-serif;color:#ffcc4d}.mnote{font-size:13px;opacity:.75;margin:8px 0 0}
 @media (prefers-reduced-motion:reduce){.bell.hit{animation:none}}
 .hform{display:grid;gap:10px;margin:8px 0 4px}.hform label{color:#c8d0ff;font-size:16px}.hform input{font:800 24px/1.2 inherit;font-family:inherit;text-align:center;text-transform:uppercase;letter-spacing:.06em;padding:14px;border-radius:14px;border:2px solid #6be3a8;background:#0e1440;color:#fff;width:100%;box-sizing:border-box}
+.bobble{transform-box:fill-box;transform-origin:50% 96%;animation:bobble 1.6s ease-in-out infinite}
+@keyframes bobble{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}}
+@media (prefers-reduced-motion:reduce){.bobble{animation:none}}
 </style>
 </head><body>
 <div class="badge" id="badge" hidden><i></i><span id="badgetxt"></span></div>
@@ -203,7 +206,12 @@ document.addEventListener('submit', e => { if (e.target.id !== 'hform') return; 
 /* Elf selfie: taken once on the phone, popped up on the TV on an elf body, saved to the family album */
 function faceOn(svg, src){ if (!src) return svg; const id = (svg.match(/clipPath id="([^"]+)"/) || [])[1]; if (!id) return svg;
   const img = `<image href="${esc(src)}" x="42" y="34" width="116" height="116" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"/>`;
-  const hat = svg.indexOf('<path d="M40 64 Q52 4'); return hat > 0 ? svg.slice(0, hat) + img + svg.slice(hat) : svg.replace(/<\/svg>\s*$/, img + '</svg>'); }
+  const hat = svg.indexOf('<path d="M40 64 Q52 4'); if (hat < 0) return svg.replace(/<\/svg>\s*$/, img + '</svg>');
+  // bobblehead: a photo face gets a big head that wobbles on the elf's neck
+  let out = svg.slice(0, hat) + img + svg.slice(hat); const a = out.indexOf('<circle cx="100" cy="92" r="62"'), pom = '<circle cx="177" cy="16" r="11" fill="#fff"/>', b = out.indexOf(pom);
+  if (a < 0 || b < a) return out;
+  out = out.slice(0, a) + '<g class="bobble"><g transform="translate(100 152) scale(1.4) translate(-100 -152)">' + out.slice(a, b + pom.length) + '</g></g>' + out.slice(b + pom.length);
+  return out.replace('viewBox="0 -30 200 330"', 'viewBox="0 -90 200 390"'); }
 function myElf(T){ return faceOn(elf(T.k, {tunic:T.c}), me.selfie); }
 function selfieBtn(){ return me.selfie ? `<label class="link" for="selfie">📸 Retake my elf selfie</label><input id="selfie" type="file" accept="image/*" capture="user" hidden>${local.sf === 'busy' ? '<p>Sending…</p>' : local.sf === 'bad' ? '<div class="no">That selfie didn’t send. Try again!</div>' : local.sf === 'ok' ? '<div class="ok">📺 You’re on the TV!</div>' : ''}`
   : `<label class="btn" for="selfie">📸 Take your elf selfie</label><input id="selfie" type="file" accept="image/*" capture="user" hidden><p class="mnote">Your face goes on your elf, pops up on the TV, and is saved in the family album.</p>${local.sf === 'busy' ? '<p>Sending…</p>' : local.sf === 'bad' ? '<div class="no">That selfie didn’t send. Try again!</div>' : ''}`; }
