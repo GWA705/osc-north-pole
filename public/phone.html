@@ -67,6 +67,7 @@ input.code{letter-spacing:.3em;text-transform:uppercase;font:400 34px "Lilita On
 .mbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#56e0a4,#ffcc4d,#ff6b6b);transition:width .1s}
 .mhint{font:900 20px/1.2 system-ui,sans-serif;color:#ffcc4d}.mnote{font-size:13px;opacity:.75;margin:8px 0 0}
 @media (prefers-reduced-motion:reduce){.bell.hit{animation:none}}
+.hform{display:grid;gap:10px;margin:8px 0 4px}.hform label{color:#c8d0ff;font-size:16px}.hform input{font:800 24px/1.2 inherit;font-family:inherit;text-align:center;text-transform:uppercase;letter-spacing:.06em;padding:14px;border-radius:14px;border:2px solid #6be3a8;background:#0e1440;color:#fff;width:100%;box-sizing:border-box}
 </style>
 </head><body>
 <div class="badge" id="badge" hidden><i></i><span id="badgetxt"></span></div>
@@ -179,7 +180,7 @@ function onMsg(m){
   else if (m.t === 'joined') { joined = true; me.pid = m.pid; store.set(me); hostOn = m.host; badge(); render(); }
   else if (m.t === 'badcode') { me.code = ''; store.set(me); joinError = 'That code didn’t work. Check the TV and try again.'; render(); }
   else if (m.t === 'mode') { const was = mode; mode = m.mode || {mode:'watch'}; if (mode.mode !== 'sing' && SM.on) micStop(); if (mode.mode !== was.mode || mode.n !== was.n || mode.key !== was.key) { local = {}; } render(); }
-  else if (m.t === 'scanres') { scanRes = m; render(); if (m.ok && navigator.vibrate) navigator.vibrate([80, 60, 160]); }
+  else if (m.t === 'scanres') { if (!TAG) { local.hres = {ok: !!m.ok, msg: m.msg}; if (m.ok) local.hname = ''; render(); if (m.ok && navigator.vibrate) navigator.vibrate([80, 60, 160]); return; } scanRes = m; render(); if (m.ok && navigator.vibrate) navigator.vibrate([80, 60, 160]); }
   else if (m.t === 'photook') { local.photo = 'sent'; local.saved = !!m.saved; render(); }
   else if (m.t === 'photobad') { local.photo = 'bad'; render(); }
   else if (m.t === 'hoston') { hostOn = m.on; badge(); }
@@ -187,6 +188,16 @@ function onMsg(m){
 }
 
 // ---------- screens ----------
+/* Reindeer Rescue without QR codes: type the name printed on the card (1 Dasher … 6 Cupid) */
+const DEER = ['dasher','dancer','prancer','vixen','comet','cupid'];
+function deerNum(s){ const w = String(s || '').toLowerCase().replace(/[^a-z]/g, ''); if (w.length < 3) return 0;
+  const i = DEER.findIndex(d => d === w || (w.length >= 3 && d.startsWith(w.slice(0, 3)))); return i + 1; }
+function huntMsg(){ const r = local.hres; if (!r) return ''; if (r.wait) return '<p>Checking with Mission Control…</p>';
+  return r.ok ? `<div class="ok">${esc(r.msg)}</div><div class="big">Look at the <span>TV!</span></div>` : `<div class="no">${esc(r.msg)}</div>`; }
+document.addEventListener('submit', e => { if (e.target.id !== 'hform') return; e.preventDefault();
+  const v = ($('hname') || {}).value || ''; local.hname = v; const n = deerNum(v);
+  if (!n) { local.hres = {ok:false, msg: v.trim() ? 'Hmm, that’s not one of Santa’s reindeer. Check the name on the card!' : 'Type the name from the card first!'}; render(); return; }
+  local.hres = {wait: true}; render(); if (!sendj({t:'scan', tag:String(n), pid:me.pid})) { local.hres = {ok:false, msg:'Not connected. Try again in a moment!'}; render(); } });
 let joinError = '', local = {}, scanRes = null, pickTeam = null, codeChecked = false;
 function render(){
   if (TAG) return renderScan();
@@ -209,7 +220,9 @@ function render(){
     return;
   }
   if (M === 'hunt') {
-    app.innerHTML = `<small>Reindeer Rescue · Clue ${esc(mode.n)} of 6</small><div class="cluebox"><b>CLUE ${esc(mode.n)}</b><q>${esc(mode.clue)}</q></div><div class="viewfinder">${head('kid')}</div><div class="big" style="font-size:24px">Found the tag?</div><p>Open your <b style="color:#fff">camera</b> and point it at the code on the reindeer tag.</p>`;
+    app.innerHTML = `<small>Reindeer Rescue · Clue ${esc(mode.n)} of 6</small><div class="cluebox"><b>CLUE ${esc(mode.n)}</b><q>${esc(mode.clue)}</q></div><div class="viewfinder">${head('kid')}</div><div class="big" style="font-size:24px">Found the reindeer card?</div>
+      <form id="hform" class="hform" autocomplete="off"><label for="hname">Type the reindeer’s <b>name</b> from the card</label><input id="hname" type="text" inputmode="text" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="20" placeholder="Reindeer name" value="${esc(local.hname || '')}"><button type="submit" class="btn" id="hgo">🦌 Send it home!</button></form>
+      ${huntMsg()}<p class="mnote">Or run the card to Mission Control!</p>`;
     return;
   }
   if (M === 'recreate') {
@@ -227,7 +240,7 @@ function render(){
     return;
   }
   if (M === 'gift') {
-    app.innerHTML = `<small>One more thing…</small><div class="big">Santa’s lost delivery is still <span>out there</span>!</div><div class="tv">🐟🎶</div><p>Follow the singing! When you find it, scan the tag with your camera.</p>`;
+    app.innerHTML = `<small>One more thing…</small><div class="big">Santa’s lost delivery is still <span>out there</span>!</div><div class="tv">🐟🎶</div><p>Follow the singing! When you find it, tap the button.</p><button type="button" class="btn" id="giftgo">🎁 We found it!</button>${huntMsg()}`;
     return;
   }
   if (M === 'done') {
@@ -269,6 +282,7 @@ document.addEventListener('click', e => {
   if (b.dataset.switch !== undefined) { pickTeam = me.team; joined = false; me.team = null; render(); return; }
   if (b.dataset.ans !== undefined) { const o = (mode.options || [])[+b.dataset.ans]; if (!o) return; local.pick = o.name; sendj({t:'answer', n:mode.n, choice:o.name}); if (navigator.vibrate) navigator.vibrate(30); render(); return; }
   if (b.dataset.vote) { local.vote = b.dataset.vote; sendj({t:'vote', v:b.dataset.vote}); if (navigator.vibrate) navigator.vibrate(40); render(); return; }
+  if (b.id === 'giftgo') { local.hres = {wait: true}; render(); if (!sendj({t:'scan', tag:'gift', pid:me.pid})) { local.hres = {ok:false, msg:'Not connected. Try again in a moment!'}; render(); } return; }
   if (b.dataset.rescan !== undefined) { scanRes = null; render(); sendj({t:'scan', tag:TAG, pid:me.pid}); return; }
 });
 let jq = 0, jt = null;
