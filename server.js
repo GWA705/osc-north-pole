@@ -28,6 +28,7 @@ const PHOTOS = require('./photostore')({ SHOW, dataDir: path.dirname(VS.STORE.di
 const BOARD = require('./board')({ SHOW, VS, REC, DROP });
 const BACKUP = require('./backupstore')({ SHOW, VS, REC, DROP, KEEP, PHOTOS, dataDir: path.dirname(VS.STORE.dir) });
 const FXJS = fs.readFileSync(path.join(__dirname, 'public', 'fx.js'));
+const LOOKMP3 = fs.readFileSync(path.join(__dirname, 'public', 'look.mp3')); // Gary: "Psst! Elf agent! Look at your phone!"
 // Phone remote for the show runner: /admin/<token>/remote/. It talks to the show laptop through this server.
 const REMOTE_PAGE = fs.readFileSync(path.join(__dirname, 'public', 'remote.html'), 'utf8');
 const CERTS_PAGE = fs.readFileSync(path.join(__dirname, 'public', 'certs.html'), 'utf8');
@@ -65,6 +66,7 @@ function keepErr(res, e){ console.error('keep', e.message); if (!res.headersSent
 const keepSub = parts => { try { return parts.map(decodeURIComponent); } catch (e) { return ['?']; } };
 const server = http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x');
+  if (u.pathname === '/look.mp3') { res.writeHead(200, { 'content-type': 'audio/mpeg', 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff' }); return res.end(LOOKMP3); }
   if (u.pathname === '/fx.js') { res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' }); return res.end(FXJS); }
   if (u.pathname === '/call-check') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex', 'referrer-policy': 'no-referrer' }); return res.end(CALLCHECK_PAGE); }
   if (u.pathname === '/health') { res.writeHead(200, { 'content-type': 'text/plain', 'cache-control': 'no-store' }); return res.end('ok'); }
