@@ -146,7 +146,15 @@ wss.on('connection', ws => {
       const sid = crypto.randomBytes(6).toString('hex'); game.scans.set(sid, ws); setTimeout(() => game.scans.delete(sid), 20000);
       const p = game.players.get(m.pid); toHost({ t: 'scan', sid, tag, team: p ? p.team : null, name: p ? p.name : '' }); return;
     }
-    const p = ws.pid && game.players.get(ws.pid); if (!p || p.ws !== ws) return;
+    const p0 = ws.pid && game.players.get(ws.pid); if (!p0 || p0.ws !== ws) return;
+    // extra players checked in on this phone (someone without a phone): "as" picks which one a selfie is for
+    if (m.t === 'join2') { const pid = /^[a-z0-9]{6,24}$/.test(m.pid || '') ? m.pid : null; const team = game.teams.some(t => t.id === m.team) ? m.team : null; if (!pid || !team) return;
+      ws.extra = ws.extra || new Set(); if (!ws.extra.has(pid) && ws.extra.size >= 6) return; const q = { pid, team, name: clean(m.name, 20), elf: clean(m.elf, 48), ws, extra: true };
+      const old = game.players.get(pid); if (old && old.ws !== ws && !old.extra) return; if (old && old.selfie) q.selfie = old.selfie;
+      game.players.set(pid, q); ws.extra.add(pid); try { const tm = game.teams.find(t => t.id === team); KEEP.setElf(pid, q.name, q.elf, tm ? tm.n : ''); } catch (e) {}
+      send(ws, { t: 'joined2', pid }); pushRoster(); return; }
+    if (m.t === 'drop2') { if (ws.extra && ws.extra.delete(m.pid)) { game.players.delete(m.pid); pushRoster(); } return; }
+    const p = (m.as && ws.extra && ws.extra.has(m.as) && game.players.get(m.as)) || p0;
     if (m.t === 'answer') toHost({ t: 'answer', pid: p.pid, team: p.team, n: m.n, choice: clean(m.choice, 40) });
     else if (m.t === 'jscore') { const v = m.v | 0; if (v >= 0 && v <= 10 && m.v === v && typeof m.team === 'string' && typeof m.judge === 'string') toHost({ t: 'jscore', pid: p.pid, team: m.team.slice(0, 30), judge: m.judge.slice(0, 40), v }); }
     else if (m.t === 'vote') { if (m.v === 'naughty' || m.v === 'nice') toHost({ t: 'vote', pid: p.pid, team: p.team, v: m.v }); }

@@ -65,7 +65,7 @@ input.code{letter-spacing:.3em;text-transform:uppercase;font:400 34px "Lilita On
 .mic{width:100%;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15);border-radius:16px;padding:14px}
 .mtitle{font-weight:900}.mbar{height:22px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden;margin:10px 0 6px}
 .mbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#56e0a4,#ffcc4d,#ff6b6b);transition:width .1s}
-.mhint{font:900 20px/1.2 system-ui,sans-serif;color:#ffcc4d}.mnote{font-size:13px;opacity:.75;margin:8px 0 0}.btn.spin{background:rgba(255,204,77,.14);color:#ffcc4d;border:2px solid #ffcc4d;box-shadow:none;font-size:19px;padding:11px 16px;margin:6px 0 10px}.jteam{font:400 26px 'Lilita One',sans-serif;margin:6px 0 12px}.jteam b{color:var(--c);font-weight:400}.jgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;width:100%}.jn{all:unset;box-sizing:border-box;aspect-ratio:1;border-radius:50%;background:#fff;color:#c62a35;font:400 30px 'Lilita One',sans-serif;display:grid;place-items:center;border:4px solid #c62a35;cursor:pointer}.jn.ten{background:#ffcc4d;border-color:#fff;color:#7a1d10}.jn.on{transform:scale(1.12);box-shadow:0 0 0 5px #5ee39a}.jhint{margin-top:14px}.jpick{margin-top:14px}.jpick div{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:8px}.pastpics{margin:10px 0}.pastpics small{display:block;opacity:.8;margin-bottom:6px}.pastpics div{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}.pastpics button{padding:0;border:3px solid #ffcc4d;border-radius:50%;width:58px;height:58px;overflow:hidden;background:none}.pastpics img{width:100%;height:100%;object-fit:cover}.facechoice{margin:12px 0;padding:14px;border:2px solid #ffcc4d;border-radius:16px;background:rgba(255,204,77,.08)}.facechoice b{display:block;font-size:19px;color:#ffcc4d}.facechoice .btn{margin-top:10px}
+.mhint{font:900 20px/1.2 system-ui,sans-serif;color:#ffcc4d}.mnote{font-size:13px;opacity:.75;margin:8px 0 0}.btn.spin{background:rgba(255,204,77,.14);color:#ffcc4d;border:2px solid #ffcc4d;box-shadow:none;font-size:19px;padding:11px 16px;margin:6px 0 10px}.jteam{font:400 26px 'Lilita One',sans-serif;margin:6px 0 12px}.jteam b{color:var(--c);font-weight:400}.jgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;width:100%}.jn{all:unset;box-sizing:border-box;aspect-ratio:1;border-radius:50%;background:#fff;color:#c62a35;font:400 30px 'Lilita One',sans-serif;display:grid;place-items:center;border:4px solid #c62a35;cursor:pointer}.jn.ten{background:#ffcc4d;border-color:#fff;color:#7a1d10}.jn.on{transform:scale(1.12);box-shadow:0 0 0 5px #5ee39a}.jhint{margin-top:14px}.jpick{margin-top:14px}.jpick div{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:8px}.x2box{width:100%;margin-top:14px}.x2box>small{display:block;margin-bottom:6px}.x2{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.07);border-radius:14px;padding:6px 8px;margin:6px 0;text-align:left}.x2elf{width:44px;flex:none}.x2elf svg{width:100%;height:auto}.x2t{flex:1;min-width:0}.x2t b{display:block}.x2t span{display:block;font-size:13px;color:#ffcc4d}.x2t em{font-size:12px;opacity:.7;font-style:normal}.x2b{all:unset;cursor:pointer;font-size:20px;padding:6px}.x2form{display:grid;gap:10px;margin-top:8px}.x2form .teams{display:grid;grid-template-columns:1fr 1fr;gap:8px}.jas{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:6px 0}.jas button{all:unset;cursor:pointer;padding:6px 12px;border-radius:99px;border:2px solid #ffcc4d;color:#ffcc4d;font-weight:800}.jas button.on{background:#ffcc4d;color:#241800}.pastpics{margin:10px 0}.pastpics small{display:block;opacity:.8;margin-bottom:6px}.pastpics div{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}.pastpics button{padding:0;border:3px solid #ffcc4d;border-radius:50%;width:58px;height:58px;overflow:hidden;background:none}.pastpics img{width:100%;height:100%;object-fit:cover}.facechoice{margin:12px 0;padding:14px;border:2px solid #ffcc4d;border-radius:16px;background:rgba(255,204,77,.08)}.facechoice b{display:block;font-size:19px;color:#ffcc4d}.facechoice .btn{margin-top:10px}
 @media (prefers-reduced-motion:reduce){.bell.hit{animation:none}}
 .hform{display:grid;gap:10px;margin:8px 0 4px}.hform label{color:#c8d0ff;font-size:16px}.hform input{font:800 24px/1.2 inherit;font-family:inherit;text-align:center;text-transform:uppercase;letter-spacing:.06em;padding:14px;border-radius:14px;border:2px solid #6be3a8;background:#0e1440;color:#fff;width:100%;box-sizing:border-box}
 .bobble{transform-box:fill-box;transform-origin:50% 96%;animation:bobble 1.6s ease-in-out infinite}
@@ -201,7 +201,7 @@ function badge(){ const b = $('badge'); if (!me.team && !TAG) { b.hidden = true;
 function onMsg(m){
   if (m.t === 'teams') { setTeams(m.teams); hostOn = m.host; codeChecked = true; render(); }
   else if (m.t === 'badteam') { setTeams(m.teams); me.team = null; joined = false; store.set(me); joinError = 'Pick your team again.'; render(); }
-  else if (m.t === 'joined') { joined = true; me.pid = m.pid; store.set(me); hostOn = m.host; badge(); render(); if (me.selfie) sendj({t:'selfie', data:me.selfie, quiet:true}); }
+  else if (m.t === 'joined') { joined = true; me.pid = m.pid; store.set(me); hostOn = m.host; badge(); render(); joinExtras(); if (me.selfie) sendj({t:'selfie', data:me.selfie, quiet:true}); }
   else if (m.t === 'selfieok') { local.sf = 'ok'; render(); }
   else if (m.t === 'myface') { if (typeof m.data === 'string' && /^data:image\/(png|jpeg);base64,/.test(m.data)) { myFace = m.data; myFaceLocked = !!m.locked; myFaceOwnHat = !!m.ownHat; render(); } }
   else if (m.t === 'selfiebad') { local.sf = 'bad'; render(); }
@@ -248,17 +248,31 @@ function myElf(T){ return faceOn(elf(T.k, {tunic:T.c}), myFaceLocked ? myFace : 
 function pastPicks(){ const L = (me.selfies || []).filter(x => x !== me.selfie); if (!L.length && !(myFace && me.selfie)) return '';
   return `<div class="pastpics"><small>Or pick one from earlier:</small><div>${myFace && me.selfie ? `<button type="button" data-pastface><img src="${myFace}" alt="Your picture"></button>` : ''}${L.map((x, i) => `<button type="button" data-past="${i}"><img src="${x}" alt="Earlier selfie ${i + 1}"></button>`).join('')}</div></div>`; }
 // Elf Council judging: judges tap their score (and write it on their paddle card); it shows on their elf's paddle on the TV
-function myJudge(){ const J = mode.judges || []; if (me.judge && J.some(j => j.n === me.judge)) return me.judge;
+function matchJudge(name){ const J = mode.judges || []; const w = String(name || '').toLowerCase().replace(/[^a-z\s]/g, ' ').trim().split(/\s+/).filter(Boolean); if (!w.length) return null;
+  const hit = J.find(j => j.al.includes(w.join('')) || w.some(x => j.al.includes(x))); return hit ? hit.n : null; }
+function myJudges(){ const J = mode.judges || [], L = []; const add = n => { if (n && J.some(j => j.n === n) && !L.includes(n)) L.push(n); };
+  add(me.judge || matchJudge(me.name)); (me.extra || []).forEach(x => add(matchJudge(x.name))); return L; }
+function myJudge(){ const L = myJudges(); if (local.jas && L.includes(local.jas)) return local.jas; if (L.length) return L[0]; const J = mode.judges || []; if (me.judge && J.some(j => j.n === me.judge)) return me.judge;
   const w = String(me.name || '').toLowerCase().replace(/[^a-z\s]/g, ' ').trim().split(/\s+/).filter(Boolean); if (!w.length) return null;
   const hit = J.find(j => j.al.includes(w.join('')) || w.some(x => j.al.includes(x))); return hit ? hit.n : null; }
 function judgeHTML(){ const J = mode.judges || [], who = myJudge(), T = mode.team, js = me.js || {};
   if (!who) return `<small>Elf Council</small><div class="big">⚖️ The judges are scoring${T ? `<br><span>${esc(T.n)}</span>` : '!'}</div><p>Watch the TV for the paddles!</p>
     <details class="jpick"><summary>Are you on the Elf Council? Tap here</summary><div>${J.map(j => `<button type="button" class="link" data-judge="${esc(j.n)}">${esc(j.n)}</button>`).join('')}</div></details>`;
   if (!T) return `<small>Judge ${esc(who)}</small><div class="big">⚖️ Get your paddle ready!</div><p>The first team's photo is coming up. Scoring starts in a moment.</p>`;
-  const v = js[T.id];
-  return `<small>Judge ${esc(who)}</small><div class="jteam" style="--c:${esc(T.c || '#ffcc4d')}">Score <b>${esc(T.n)}</b></div>
+  const k = who + '|' + T.id, v = js[k]; const all = myJudges();
+  return `<small>Judge ${esc(who)}</small>${all.length > 1 ? `<div class="jas">${all.map(n => `<button type="button" class="${n === who ? 'on' : ''}" data-jas="${esc(n)}">${esc(n)}${js[n + '|' + T.id] !== undefined ? ' ✓' : ''}</button>`).join('')}</div>` : ''}<div class="jteam" style="--c:${esc(T.c || '#ffcc4d')}">Score <b>${esc(T.n)}</b></div>
     <div class="jgrid">${[1,2,3,4,5,6,7,8,9,10].map(n => `<button type="button" class="jn${v === n ? ' on' : ''}${n === 10 ? ' ten' : ''}" data-score="${n}">${n}</button>`).join('')}</div>
     <p class="jhint">${v !== undefined ? `📺 Your elf is holding up <b>${v}</b>!<br>Write <b>${v}</b> on your card and hold it up HIGH. Tap another number to change it.` : 'Tap your score out of 10. Then write it on your card!'}</p>`; }
+// more players on this phone (someone without a phone): each gets an elf name, a selfie, the credits and the album
+const newPid = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), x => x.toString(16).padStart(2, '0')).join('');
+function joinExtras(){ (me.extra || []).forEach(x => sendj({t:'join2', pid:x.pid, team:x.team, name:x.name, elf:x.elf})); (me.extra || []).forEach(x => { if (x.selfie) sendj({t:'selfie', data:x.selfie, quiet:true, as:x.pid}); }); }
+function extrasHTML(){ const X = me.extra || [], add = local.add2;
+  const rows = X.map(x => { const T = TEAMS[x.team] || {k:'kid', c:'#3a6fd8', n:''}; return `<div class="x2"><div class="x2elf">${faceOn(elf(T.k, {tunic:T.c, still:true}), x.selfie)}</div><div class="x2t"><b>${esc(x.name || 'Elf')}</b><span>${esc(x.elf)}</span><em>${esc(T.n)}</em></div>
+    <label class="x2b" for="s2_${x.pid}" title="Selfie">📸</label><input id="s2_${x.pid}" data-s2="${x.pid}" type="file" accept="image/*" capture="user" hidden><button type="button" class="x2b" data-spin2="${x.pid}" title="New elf name">🎲</button><button type="button" class="x2b" data-drop2="${x.pid}" title="Remove">✕</button></div>`; }).join('');
+  return `<section class="x2box">${X.length ? `<small>Also playing on this phone</small>${rows}` : ''}
+    ${add ? `<div class="x2form"><input id="nm2" maxlength="20" placeholder="Their first name" value="${esc(add.name || '')}"><div class="teams">${Object.entries(TEAMS).map(([k, T]) => `<button type="button" class="pick${add.team === k ? ' sel' : ''}" style="--c:${T.c}" data-team2="${k}">${head(T.k)}${esc(T.n)}</button>`).join('')}</div>
+      <button type="button" class="btn" id="go2"${add.team ? '' : ' disabled'}>Check them in</button><button type="button" class="link" id="cancel2">Cancel</button></div>`
+    : X.length < 6 ? `<button type="button" class="link" id="add2">➕ Check in someone without a phone</button>` : ''}</section>`; }
 function selfieBtn(){ return selfieBtn0() + (myFaceLocked ? '' : pastPicks()); }
 function selfieBtn0(){
   if (myFace && myFaceLocked) return `<div class="ok">⭐ Your official North Pole picture is on the TV!</div><label class="link" for="selfie">📸 Take a fun selfie for the album &amp; bloopers</label><input id="selfie" type="file" accept="image/*" capture="user" hidden>${local.sf === 'busy' ? '<p>Sending…</p>' : local.sf === 'bad' ? '<div class="no">That selfie didn’t send. Try again!</div>' : local.sf === 'ok' ? '<div class="ok">📸 Saved for the bloopers!</div>' : ''}`;
@@ -329,7 +343,7 @@ function render(){
     return;
   }
   if (M === 'lobby') {
-    app.innerHTML = `<small>You're in!</small><div class="elfbox">${myElf(T)}</div><div class="big">You are<br><span id="elfnm">${esc(me.elf)}</span></div><button type="button" class="btn ghost spin" data-spin>🎲 Spin a new elf name</button>${selfieBtn()}<p>${esc(T.n)} · ${esc(T.sub)}${me.name ? ' · ' + esc(me.name) : ''}</p><button type="button" class="link" data-switch>Wrong team? Switch</button>`;
+    app.innerHTML = `<small>You're in!</small><div class="elfbox">${myElf(T)}</div><div class="big">You are<br><span id="elfnm">${esc(me.elf)}</span></div><button type="button" class="btn ghost spin" data-spin>🎲 Spin a new elf name</button>${selfieBtn()}${extrasHTML()}<p>${esc(T.n)} · ${esc(T.sub)}${me.name ? ' · ' + esc(me.name) : ''}</p><button type="button" class="link" data-switch>Wrong team? Switch</button>`;
     return;
   }
   app.innerHTML = `<small>${esc(T.n)}</small><div class="tv" aria-hidden="true">📺</div><div class="big">Eyes on the TV!</div><p>${M === 'wait' ? 'The show is about to begin.' : 'Your phone will light up when it’s your turn.'}</p><p style="font-size:14px">You are ${esc(me.elf)}</p>${me.selfie && local.sf !== 'ok' && local.sf !== 'busy' && local.sf !== 'bad' ? '' : selfieBtn()}`;
@@ -362,8 +376,17 @@ document.addEventListener('click', e => {
     joinError = ''; me.elf = elfName(me.name, me.team); store.set(me); if (connected) join(); render(); return; }
   if (b.dataset.past !== undefined) { const L = (me.selfies || []).filter(x => x !== me.selfie), d = L[+b.dataset.past]; if (d && sendj({t:'selfie', data:d, reuse:true})) { me.selfie = d; me.faceOk = 0; local.sf = 'busy'; try { store.set(me); } catch (x) {} } render(); return; }
   if (b.dataset.pastface !== undefined) { me.selfie = null; me.faceOk = 1; sendj({t:'selfieclear'}); try { store.set(me); } catch (x) {} render(); return; }
+  if (b.id === 'add2') { local.add2 = {name:'', team: me.team}; render(); return; }
+  if (b.id === 'cancel2') { local.add2 = null; render(); return; }
+  if (b.dataset.team2) { local.add2 = {name: (($('nm2') || {}).value || ''), team: b.dataset.team2}; render(); return; }
+  if (b.id === 'go2' && local.add2) { const name = (($('nm2') || {}).value || '').trim().slice(0, 20), team = local.add2.team; if (!team) return;
+    const pid = newPid(), x = {pid, name, team}; x.elf = elfName(name, team, pid); (me.extra = me.extra || []).push(x); local.add2 = null; try { store.set(me); } catch (e) {}
+    sendj({t:'join2', pid, team, name, elf:x.elf}); render(); return; }
+  if (b.dataset.drop2) { const id = b.dataset.drop2; if (!confirm('Remove this player from this phone?')) return; me.extra = (me.extra || []).filter(x => x.pid !== id); sendj({t:'drop2', pid:id}); try { store.set(me); } catch (e) {} render(); return; }
+  if (b.dataset.spin2) { const x = (me.extra || []).find(x => x.pid === b.dataset.spin2); if (x) { x.elf = elfName(x.name, x.team, Math.random()); try { store.set(me); } catch (e) {} sendj({t:'join2', pid:x.pid, team:x.team, name:x.name, elf:x.elf}); render(); } return; }
+  if (b.dataset.jas) { local.jas = b.dataset.jas; render(); return; }
   if (b.dataset.judge) { me.judge = b.dataset.judge; try { store.set(me); } catch (x) {} render(); return; }
-  if (b.dataset.score && mode.mode === 'mkjudge' && mode.team) { const v = +b.dataset.score, who = myJudge(); if (!who) return; (me.js = me.js || {})[mode.team.id] = v; try { store.set(me); } catch (x) {}
+  if (b.dataset.score && mode.mode === 'mkjudge' && mode.team) { const v = +b.dataset.score, who = myJudge(); if (!who) return; (me.js = me.js || {})[who + '|' + mode.team.id] = v; try { store.set(me); } catch (x) {}
     sendj({t:'jscore', team: mode.team.id, judge: who, v}); if (navigator.vibrate) navigator.vibrate(30); render(); return; }
   if (b.dataset.spin !== undefined) { if (local.spinning) return; local.spinning = 1; b.disabled = true; const el = $('elfnm'); let n = 0;
     const tick = () => { const nm = elfName(me.name, me.team, Math.random()); if (el) el.textContent = nm; if (++n < 14) return setTimeout(tick, 60 + n * 12);
@@ -382,6 +405,8 @@ document.addEventListener('pointerdown', e => { const b = e.target.closest('#bel
   local.j = (local.j || 0) + 1; jq++; $('jc').textContent = local.j + ' jingles'; b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); if (navigator.vibrate) navigator.vibrate(15);
   if (!jt) jt = setTimeout(() => { sendj({t:'jingle', n:Math.min(10, jq)}); jq = 0; jt = null; }, 250); });
 document.addEventListener('change', async e => {
+  if (e.target.dataset && e.target.dataset.s2 && e.target.files[0]) { const x = (me.extra || []).find(x => x.pid === e.target.dataset.s2); if (!x) return;
+    try { const data = await makeSelfie(e.target.files[0]); if (sendj({t:'selfie', data, as:x.pid})) { x.selfie = data; try { store.set(me); } catch (er) {} } } catch (er) {} render(); return; }
   if (e.target.id === 'selfie' && e.target.files[0]) { const f = e.target.files[0]; local.sf = 'busy'; render();
     try { const data = await makeSelfie(f); if (!sendj({t:'selfie', data})) throw 0; me.selfie = data; me.faceOk = 0; me.selfies = [data].concat((me.selfies || []).filter(x => x !== data)).slice(0, 6); try { store.set(me); } catch (x) {} render(); } catch (x) { local.sf = 'bad'; render(); } return; }
   if (e.target.id !== 'cam' || !e.target.files[0]) return; const f = e.target.files[0]; local.photo = 'busy'; render();
