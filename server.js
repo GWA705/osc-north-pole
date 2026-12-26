@@ -144,10 +144,12 @@ wss.on('connection', ws => {
       let saved = false; if (isNew && !m.quiet) { const now = Date.now(); if (now - (p.lastSelfie || 0) > 2500) { p.lastSelfie = now;
         try { const tm = game.teams.find(t => t.id === p.team); saved = !!KEEP.addPhone(Buffer.from(m.data.slice(m.data.indexOf(',') + 1), 'base64'), tm ? tm.n : '', 'Elf selfie · ' + (p.elf || p.name || 'an elf')); } catch (e) { console.error('selfie save', e.message); } } }
       if (!m.quiet) send(ws, { t: 'selfieok', saved }); }
-    else if (m.t === 'photo') { if (typeof m.data === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(m.data) && m.data.length < 3.9e6) { toHost({ t: 'photo', data: m.data, team: p.team, name: p.name });
-      let saved = false; const now = Date.now(); if (now - (p.lastPhoto || 0) > 2500) { p.lastPhoto = now;
-        try { const tm = game.teams.find(t => t.id === p.team); saved = !!KEEP.addPhone(Buffer.from(m.data.slice(m.data.indexOf(',') + 1), 'base64'), tm ? tm.n : ''); } catch (e) { console.error('phone photo save', e.message); } }
-      send(ws, { t: 'photook', saved }); } else send(ws, { t: 'photobad' }); }
+    else if (m.t === 'photo') { if (typeof m.data === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(m.data) && m.data.length < 3.9e6) {
+      const keep = !!m.keep, cap = m.cap === 'Christmas Makeover' ? 'Christmas Makeover' : ''; // keep = album only (every makeover shot); otherwise it also goes to the TV
+      if (!keep) toHost({ t: 'photo', data: m.data, team: p.team, name: p.name });
+      let saved = false; const now = Date.now(); if (now - (p.lastPhoto || 0) > (keep ? 600 : 2500)) { p.lastPhoto = now;
+        try { const tm = game.teams.find(t => t.id === p.team); saved = !!KEEP.addPhone(Buffer.from(m.data.slice(m.data.indexOf(',') + 1), 'base64'), tm ? tm.n : '', cap); } catch (e) { console.error('phone photo save', e.message); } }
+      send(ws, { t: 'photook', saved, keep }); } else send(ws, { t: 'photobad', keep: !!m.keep }); }
   });
   ws.on('close', () => {
     if (ws === game.host) { game.host = null; game.rcstate = null; broadcast({ t: 'hoston', on: false }); toRemotes({ t: 'rchost', on: false }); }

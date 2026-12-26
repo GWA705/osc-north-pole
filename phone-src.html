@@ -71,6 +71,27 @@ input.code{letter-spacing:.3em;text-transform:uppercase;font:400 34px "Lilita On
 .bobble{transform-box:fill-box;transform-origin:50% 96%;animation:bobble 1.6s ease-in-out infinite}
 @keyframes bobble{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}}
 @media (prefers-reduced-motion:reduce){.bobble{animation:none}}
+
+.mksteps{display:flex;gap:6px;width:100%;margin-top:26px}.mksteps span{flex:1;padding:8px 2px;border-radius:12px;background:rgba(255,255,255,.08);font:900 14px Nunito,sans-serif;color:var(--muted)}
+.mksteps span.on{background:var(--gold);color:#241800}.mksteps span.done{background:rgba(62,240,168,.25);color:#fff}
+.mkhow{text-align:left;margin:0;padding-left:28px;display:grid;gap:8px;font-size:19px;color:#fff}.mkhow b{color:var(--gold)}
+.btn.mkbig{padding:24px 20px;font-size:28px}.btn.mk2{background:#fff}.btn.mknext{background:var(--aurora);box-shadow:0 6px 0 #1a9c66}
+.mkcount{font-size:17px;color:var(--aurora)}
+.mkthumbs{display:flex;gap:6px;overflow-x:auto;width:100%;padding:2px}.mkthumbs img{height:64px;border-radius:8px;flex:none}
+.mkgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%}.mkgrid button{all:unset;cursor:pointer;border-radius:14px;overflow:hidden;box-shadow:inset 0 0 0 3px var(--line);line-height:0}
+.mkgrid img{width:100%;aspect-ratio:1;object-fit:cover}.mkgrid button.sel{outline:4px solid var(--gold);outline-offset:2px}
+#mkwrap{width:100%}#mked{position:relative;width:100%;line-height:0;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;border-radius:10px;overflow:hidden}
+#mked .mkbase{width:100%;height:auto;display:block}#mked .mkfr{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#mked .stk{position:absolute;height:auto;cursor:grab;touch-action:none;-webkit-user-drag:none}#mked .stk.sel{filter:drop-shadow(0 0 3px #ffcc4d) drop-shadow(0 0 3px #ffcc4d)}
+.mkctl{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;width:100%}.mkctl button{all:unset;cursor:pointer;background:var(--gold);color:#241800;border-radius:12px;padding:12px 0;font-size:20px;text-align:center}
+.mkpal{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;width:100%}.mkpal button{all:unset;box-sizing:border-box;cursor:pointer;background:rgba(255,255,255,.92);border-radius:12px;height:60px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.mkpal img{display:block;max-width:82%;max-height:46px;width:auto;height:auto}
+.mkthumbs img,.mkgrid img,#mked img{max-width:none}
+.mkfrs{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center;width:100%}.mkfrs span{color:var(--muted);font-size:15px}
+.mkfrs button{all:unset;cursor:pointer;padding:8px 12px;border-radius:99px;background:rgba(255,255,255,.1);font-size:15px}.mkfrs button.sel{background:var(--gold);color:#241800}
+.mkrow{display:flex;justify-content:space-between;width:100%;gap:10px}
+.mkvote{display:grid;gap:12px;width:100%}.mkvote button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:18px;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 3px var(--c);font:400 26px "Lilita One",sans-serif;text-align:left}
+.mkvote button svg{width:56px;height:56px;flex:none}.mkvote button.sel{background:color-mix(in srgb,var(--c) 45%,transparent);outline:4px solid var(--gold);outline-offset:2px}
 </style>
 </head><body>
 <div class="badge" id="badge" hidden><i></i><span id="badgetxt"></span></div>
@@ -143,8 +164,8 @@ function onMsg(m){
   else if (m.t === 'badcode') { me.code = ''; store.set(me); joinError = 'That code didn’t work. Check the TV and try again.'; render(); }
   else if (m.t === 'mode') { const was = mode; mode = m.mode || {mode:'watch'}; if (mode.mode !== 'sing' && SM.on) micStop(); if (mode.mode !== was.mode || mode.n !== was.n || mode.key !== was.key) { local = {}; } render(); }
   else if (m.t === 'scanres') { if (!TAG) { local.hres = {ok: !!m.ok, msg: m.msg}; if (m.ok) local.hname = ''; render(); if (m.ok && navigator.vibrate) navigator.vibrate([80, 60, 160]); return; } scanRes = m; render(); if (m.ok && navigator.vibrate) navigator.vibrate([80, 60, 160]); }
-  else if (m.t === 'photook') { local.photo = 'sent'; local.saved = !!m.saved; render(); }
-  else if (m.t === 'photobad') { local.photo = 'bad'; render(); }
+  else if (m.t === 'photook') { if (m.keep) return; if (mode.mode === 'makeover' && MK.waitTV) { MK.waitTV = false; MK.status = 'sent'; mkDraw(); return; } local.photo = 'sent'; local.saved = !!m.saved; render(); }
+  else if (m.t === 'photobad') { if (mode.mode === 'makeover') { if (MK.waitTV) { MK.waitTV = false; MK.status = 'bad'; mkDraw(); } return; } local.photo = 'bad'; render(); }
   else if (m.t === 'hoston') { hostOn = m.on; badge(); }
   else if (m.t === 'reset') { me = {code: me.code}; store.set(me); joined = false; render(); }
 }
@@ -202,6 +223,13 @@ function render(){
       ${huntMsg()}<p class="mnote">Or run the card to Mission Control!</p>`;
     return;
   }
+  if (M === 'makeover') { const h = mkHTML(); if (mkDrag || (mkLast === h && app.querySelector('.mksteps'))) return; mkLast = h; app.innerHTML = h; return; }
+  if (M === 'mkvote') { const opts = (mode.teams || []).filter(t => t.id !== me.team); const v = local.mkv;
+    app.innerHTML = opts.length ? `<small>Round 2 · Vote</small><div class="big">Which team photo is <span>the best?</span></div><p>Look at the TV, then tap your favourite.</p>
+      <div class="mkvote">${opts.map(t => `<button type="button" data-mkv="${esc(t.id)}" style="--c:${esc(t.c)}" class="${v === t.id ? 'sel' : ''}" aria-pressed="${v === t.id}">${head(t.k || 'kid')}${esc(t.n)}</button>`).join('')}</div>
+      <p>${v ? '✅ Vote counted! Tap another to change it.' : 'No voting for your own team! 😉'}</p>`
+      : `<small>Round 2 · Vote</small><div class="big">Give everyone a <span>big cheer!</span></div><div class="tv">👏</div>`;
+    return; }
   if (M === 'recreate') {
     app.innerHTML = `<small>Round 2 · Recreate the photo</small><div class="big">Strike the pose!</div>
       ${local.photo === 'sent' ? `<div class="ok">📸 It’s on the TV!</div><p>${local.saved ? 'Saved in the family album too. ' : ''}Take another one to replace it.</p>` : local.photo === 'bad' ? '<div class="no">That photo didn’t send. Try again.</div>' : local.photo === 'busy' ? '<p>Sending…</p>' : '<p>When everyone is in place, take the photo here and it goes straight to the TV.</p>'}
@@ -258,6 +286,7 @@ document.addEventListener('click', e => {
     joinError = ''; me.elf = elfName(me.name, me.team); store.set(me); if (connected) join(); render(); return; }
   if (b.dataset.switch !== undefined) { pickTeam = me.team; joined = false; me.team = null; render(); return; }
   if (b.dataset.ans !== undefined) { const o = (mode.options || [])[+b.dataset.ans]; if (!o) return; local.pick = o.name; sendj({t:'answer', n:mode.n, choice:o.name}); if (navigator.vibrate) navigator.vibrate(30); render(); return; }
+  if (b.dataset.mkv) { local.mkv = b.dataset.mkv; sendj({t:'answer', n:'mk', choice:b.dataset.mkv}); if (navigator.vibrate) navigator.vibrate(40); render(); return; }
   if (b.dataset.vote) { local.vote = b.dataset.vote; sendj({t:'vote', v:b.dataset.vote}); if (navigator.vibrate) navigator.vibrate(40); render(); return; }
   if (b.id === 'giftgo') { local.hres = {wait: true}; render(); if (!sendj({t:'scan', tag:'gift', pid:me.pid})) { local.hres = {ok:false, msg:'Not connected. Try again in a moment!'}; render(); } return; }
   if (b.dataset.rescan !== undefined) { scanRes = null; render(); sendj({t:'scan', tag:TAG, pid:me.pid}); return; }
@@ -275,6 +304,112 @@ document.addEventListener('change', async e => {
     const data = c.toDataURL('image/jpeg', .82); if (!sendj({t:'photo', data})) throw 0; }
   catch (x) { local.photo = 'bad'; render(); }
 });
+// ---------- Round 2: Christmas Makeover sticker editor (works on iPhone + Android: <img> loading, pointer events, plain SVG stickers) ----------
+const STK = {
+  antlers:{l:'Antlers', w:.42, vb:[200,120], s:`<g fill="none" stroke="#8a5a2b" stroke-width="13" stroke-linecap="round"><path d="M78 116 C66 80 48 58 26 18 M50 66 C34 62 20 58 10 44 M62 86 C46 88 30 96 22 108 M36 40 C38 26 44 14 52 6"/><path d="M122 116 C134 80 152 58 174 18 M150 66 C166 62 180 58 190 44 M138 86 C154 88 170 96 178 108 M164 40 C162 26 156 14 148 6"/></g>`},
+  elfhat:{l:'Elf hat', w:.34, vb:[170,104], s:`<g transform="translate(-28 24)"><path d="M40 64 Q52 4 124 -12 Q160 -16 176 14 Q146 8 132 26 Q154 44 160 64Z" fill="#1f9e4f"/><rect x="36" y="54" width="128" height="20" rx="10" fill="#fff"/><circle cx="177" cy="16" r="11" fill="#fff"/></g>`},
+  santahat:{l:'Santa hat', w:.34, vb:[200,140], s:`<path d="M28 112 C34 46 82 10 134 16 C168 22 188 54 180 96 C172 76 160 64 146 60 C150 80 158 98 166 112Z" fill="#d62839"/><rect x="18" y="100" width="156" height="30" rx="15" fill="#fff"/><circle cx="176" cy="100" r="16" fill="#fff"/>`},
+  nose:{l:'Red nose', w:.08, vb:[100,100], s:`<circle cx="50" cy="50" r="44" fill="#e0283a"/><circle cx="36" cy="34" r="12" fill="#fff" opacity=".6"/>`},
+  beard:{l:'Beard', w:.28, vb:[200,180], s:`<path d="M14 28 Q14 128 100 176 Q186 128 186 28 Q160 72 100 72 Q40 72 14 28Z" fill="#fff" stroke="#d9dde3" stroke-width="4"/><path d="M100 50 Q70 30 40 46 Q56 70 100 58 Q144 70 160 46 Q130 30 100 50Z" fill="#fff" stroke="#d9dde3" stroke-width="4"/>`},
+  elfshirt:{l:'Elf shirt', w:.4, vb:[200,180], s:`<path d="M44 26 L156 26 L196 76 L170 96 L158 74 L158 176 L42 176 L42 74 L30 96 L4 76Z" fill="#1f9e4f"/><polygon points="58,26 72,54 86,30 100,58 114,30 128,54 142,26" fill="#d62839"/><rect x="42" y="132" width="116" height="18" fill="#3a2a1a"/><rect x="88" y="128" width="24" height="26" fill="none" stroke="#ffcc4d" stroke-width="5"/>`},
+  sweater:{l:'Xmas sweater', w:.4, vb:[200,180], s:`<path d="M44 26 L156 26 L196 76 L170 96 L158 74 L158 176 L42 176 L42 74 L30 96 L4 76Z" fill="#c0283a"/><path d="M42 92 L56 106 L70 92 L84 106 L98 92 L112 106 L126 92 L140 106 L158 90 L158 112 L42 112Z" fill="#fff"/><g fill="#fff"><circle cx="70" cy="140" r="6"/><circle cx="100" cy="150" r="6"/><circle cx="130" cy="140" r="6"/><circle cx="85" cy="58" r="5"/><circle cx="115" cy="58" r="5"/></g><path d="M100 34 L88 62 L112 62Z" fill="#1f9e4f"/><rect x="44" y="164" width="112" height="12" fill="#1f9e4f"/>`},
+  tree:{l:'Tree', w:.26, vb:[160,200], s:`<rect x="70" y="168" width="20" height="28" fill="#7a4a24"/><polygon points="80,26 20,110 140,110" fill="#1f9e4f"/><polygon points="80,60 8,170 152,170" fill="#17803f"/><polygon points="80,8 86,22 101,22 89,31 93,45 80,37 67,45 71,31 59,22 74,22" fill="#ffcc4d"/><g><circle cx="60" cy="96" r="7" fill="#d62839"/><circle cx="102" cy="88" r="7" fill="#3a6fd8"/><circle cx="48" cy="150" r="8" fill="#ffcc4d"/><circle cx="92" cy="136" r="8" fill="#d62839"/><circle cx="122" cy="156" r="7" fill="#fff"/></g>`},
+  present:{l:'Present', w:.2, vb:[160,160], s:`<rect x="16" y="62" width="128" height="94" rx="6" fill="#d62839"/><rect x="8" y="44" width="144" height="28" rx="6" fill="#e8455a"/><rect x="70" y="44" width="20" height="112" fill="#ffcc4d"/><path d="M80 44 C50 4 18 26 46 44Z M80 44 C110 4 142 26 114 44Z" fill="#ffcc4d" stroke="#e0a800" stroke-width="3"/>`},
+  present2:{l:'Present', w:.18, vb:[160,160], s:`<rect x="16" y="62" width="128" height="94" rx="6" fill="#3a6fd8"/><rect x="8" y="44" width="144" height="28" rx="6" fill="#5b8be6"/><rect x="70" y="44" width="20" height="112" fill="#fff"/><rect x="16" y="98" width="128" height="16" fill="#fff"/><path d="M80 44 C50 4 18 26 46 44Z M80 44 C110 4 142 26 114 44Z" fill="#fff" stroke="#d9dde3" stroke-width="3"/>`},
+  star:{l:'Star', w:.14, vb:[100,100], s:`<polygon points="50,4 62,36 96,37 69,58 79,92 50,72 21,92 31,58 4,37 38,36" fill="#ffcc4d" stroke="#e0a800" stroke-width="3"/>`},
+  cane:{l:'Candy cane', w:.12, vb:[100,200], s:`<path d="M34 190 L34 62 A28 28 0 0 1 90 62 L90 76" fill="none" stroke="#fff" stroke-width="24" stroke-linecap="round"/><path d="M34 190 L34 62 A28 28 0 0 1 90 62 L90 76" fill="none" stroke="#d62839" stroke-width="24" stroke-dasharray="14 14"/>`},
+  hoho:{l:'HO HO HO!', w:.3, vb:[220,120], s:`<path d="M20 10 H200 A14 14 0 0 1 214 24 V76 A14 14 0 0 1 200 90 H70 L40 116 L46 90 H20 A14 14 0 0 1 6 76 V24 A14 14 0 0 1 20 10Z" fill="#fff" stroke="#1d2a5a" stroke-width="5"/><text x="110" y="64" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="900" font-size="34" fill="#d62839">HO HO HO!</text>`}
+};
+const STK_ORDER = ['elfhat','santahat','antlers','nose','beard','elfshirt','sweater','tree','present','present2','star','cane','hoho'];
+const stkSrc = k => { const d = STK[k]; return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${d.vb[0] * 2}" height="${d.vb[1] * 2}" viewBox="0 0 ${d.vb[0]} ${d.vb[1]}">${d.s}</svg>`); };
+const FRAMES = [['none','No frame'],['cane','Candy cane'],['snow','Snowy'],['banner','Banner']];
+function frameSVG(k, W, H, team){
+  if (!k || k === 'none') return '';
+  const m = Math.min(W, H); let b = '';
+  if (k === 'cane') { const s = m * .045; b = `<rect x="${s/2}" y="${s/2}" width="${W - s}" height="${H - s}" fill="none" stroke="#fff" stroke-width="${s}"/><rect x="${s/2}" y="${s/2}" width="${W - s}" height="${H - s}" fill="none" stroke="#d62839" stroke-width="${s}" stroke-dasharray="${s * 1.3} ${s * 1.3}"/>`; }
+  if (k === 'snow') { let r = 7; const rnd = () => (r = r * 16807 % 2147483647) / 2147483647; let d = '';
+    for (let i = 0; i < 70; i++) { const e = Math.floor(rnd() * 4), t = rnd(); const x = e === 0 ? rnd() * W * .1 : e === 1 ? W - rnd() * W * .1 : t * W, y = e === 2 ? rnd() * H * .1 : e === 3 ? H * .78 + rnd() * H * .1 : t * H; d += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(m * (.004 + rnd() * .01)).toFixed(1)}"/>`; }
+    let p = `M0 ${H} L0 ${H * .9}`; for (let x = 0; x <= W; x += W / 8) p += ` Q${x + W / 16} ${H * (.86 + (x / W * 7 % 2 ? .02 : -.01))} ${x + W / 8} ${H * .9}`; p += ` L${W} ${H}Z`;
+    b = `<g fill="#fff" opacity=".9">${d}</g><path d="${p}" fill="#fff"/>`; }
+  if (k === 'banner') { const h = H * .14; b = `<rect x="0" y="${H - h}" width="${W}" height="${h}" fill="#1f9e4f"/><rect x="0" y="${H - h}" width="${W}" height="${h * .08}" fill="#ffcc4d"/><text x="${W / 2}" y="${H - h * .42}" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="900" font-size="${h * .36}" fill="#fff">CHRISTMAS MAKEOVER</text><text x="${W / 2}" y="${H - h * .12}" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="${h * .2}" fill="#ffcc4d">${esc(team || 'North Pole')} · 2026</text>`; }
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${b}</svg>`;
+}
+let MK = {photos: [], pick: null, st: [], sel: null, fr: 'none', status: '', step: 1, busy: false}; // photos stay on this phone (and in the album); only the chosen one goes to the TV
+let MK_ERR = '';
+function loadPhoto(f){ // <img> decoding applies the phone's EXIF rotation on every current iPhone and Android browser
+  return new Promise((res, rej) => { const u = URL.createObjectURL(f), im = new Image();
+    im.onload = () => { try { const k = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight)); const c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); res({img: c.toDataURL('image/jpeg', .88), W: c.width, H: c.height}); } catch (x) { rej(x); } };
+    im.onerror = () => { URL.revokeObjectURL(u); rej(new Error('img')); }; im.src = u; });
+}
+const mkTeam = () => (TEAMS[me.team] || {}).n || '';
+const mkCur = () => MK.photos[MK.pick] || null;
+function mkSteps(n){ return `<div class="mksteps">${['📸 Take','⭐ Pick','🎄 Send'].map((l, i) => `<span class="${i + 1 === n ? 'on' : i + 1 < n ? 'done' : ''}">${l}</span>`).join('')}</div><small>Step ${n} of 3</small>`; }
+function mkHTML(){
+  const T = TEAMS[me.team] || {n:'Your team'}; const N = MK.photos.length;
+  const cam = (big) => `<label class="btn${big ? ' mkbig' : ' mk2'}" for="mkcam">📸 ${N ? 'Take another photo' : 'Take a photo'}</label><input id="mkcam" type="file" accept="image/*" capture="environment" hidden>
+    <label class="link" for="mkpick">or choose from your photos</label><input id="mkpick" type="file" accept="image/*" multiple hidden>`;
+  if (MK.step === 1 || !N) return `${mkSteps(1)}<div class="big">Take your <span>team photos!</span></div>
+    <ol class="mkhow"><li>Dress up with anything you can find 🧣🎀</li><li><b>Everyone</b> squeezes in, big and small 👵👶</li><li>Take <b>lots</b> of photos. Silly ones too!</li></ol>
+    ${MK.busy ? '<div class="big" style="font-size:22px">Saving your photo…</div>' : cam(true)}${MK_ERR ? `<div class="no">${esc(MK_ERR)}</div>` : ''}
+    ${N ? `<div class="mkcount">✅ ${N} photo${N === 1 ? '' : 's'} taken · saved in the family album</div><div class="mkthumbs">${MK.photos.map(p => `<img src="${p.img}" alt="">`).join('')}</div>
+      <button type="button" class="btn mknext" id="mkto2">Done! Pick the best one ➜</button>` : ''}`;
+  if (MK.step === 2) return `${mkSteps(2)}<div class="big">Tap your <span>best</span> photo</div>
+    <div class="mkgrid">${MK.photos.map((p, i) => `<button type="button" data-mkp="${i}" class="${MK.pick === i ? 'sel' : ''}" aria-label="Photo ${i + 1}"><img src="${p.img}" alt=""></button>`).join('')}</div>
+    <button type="button" class="link" id="mkto1">⬅ Take more photos</button>`;
+  const P = mkCur(); const s = MK.sel != null ? MK.st[MK.sel] : null;
+  return `${mkSteps(3)}<div class="big" style="font-size:24px">Add stickers <span>(if you like!)</span></div>
+    <div id="mkwrap"><div id="mked"><img class="mkbase" src="${P.img}" alt="Your team photo" draggable="false">${MK.fr !== 'none' ? `<img class="mkfr" alt="" draggable="false" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(frameSVG(MK.fr, P.W, P.H, T.n))}">` : ''}
+      ${MK.st.map((t, i) => `<img class="stk${MK.sel === i ? ' sel' : ''}" data-i="${i}" alt="${esc(STK[t.k].l)}" draggable="false" src="${stkSrc(t.k)}" style="left:${t.x * 100}%;top:${t.y * 100}%;width:${t.w * 100}%;transform:translate(-50%,-50%) rotate(${t.r}deg) scaleX(${t.f ? -1 : 1})">`).join('')}</div></div>
+    ${s ? `<div class="mkctl"><button type="button" data-mkc="sm" aria-label="Smaller">➖</button><button type="button" data-mkc="lg" aria-label="Bigger">➕</button><button type="button" data-mkc="rl" aria-label="Tilt left">↺</button><button type="button" data-mkc="rr" aria-label="Tilt right">↻</button><button type="button" data-mkc="fl" aria-label="Flip">⇆</button><button type="button" data-mkc="del" aria-label="Remove">🗑</button><button type="button" data-mkc="ok" aria-label="Done">✔</button></div>`
+      : `<p class="mnote">👆 Tap a sticker, then <b>drag it</b> onto someone.</p>`}
+    <div class="mkpal">${STK_ORDER.map(k => `<button type="button" data-stk="${k}" aria-label="Add ${esc(STK[k].l)}"><img src="${stkSrc(k)}" alt=""></button>`).join('')}</div>
+    <div class="mkfrs"><span>Frame:</span>${FRAMES.map(([k, l]) => `<button type="button" data-mkf="${k}" class="${MK.fr === k ? 'sel' : ''}">${l}</button>`).join('')}</div>
+    ${MK.status === 'sent' ? '<div class="ok">✅ It’s on the TV!</div>' : MK.status === 'bad' ? '<div class="no">That didn’t send. Tap the button again.</div>' : ''}
+    <button type="button" class="btn mkbig" id="mksend"${MK.status === 'busy' ? ' disabled' : ''}>${MK.status === 'busy' ? 'Sending…' : MK.status === 'sent' ? '📺 Send the new version' : '📺 Send to the TV'}</button>
+    <div class="mkrow"><button type="button" class="link" id="mkto2">⬅ Pick a different photo</button><button type="button" class="link" id="mkto1b">📸 Take more photos</button></div>`;
+}
+function mkDraw(){ if (mode.mode !== 'makeover') return; const y = window.scrollY; mkLast = mkHTML(); app.innerHTML = mkLast; window.scrollTo(0, y); }
+async function mkCompose(){
+  const P = mkCur(); const c = document.createElement('canvas'); c.width = P.W; c.height = P.H; const g = c.getContext('2d');
+  const ld = src => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; });
+  g.drawImage(await ld(P.img), 0, 0, P.W, P.H);
+  for (const t of MK.st) { const d = STK[t.k], im = await ld(stkSrc(t.k)); const w = t.w * P.W, h = w * d.vb[1] / d.vb[0];
+    g.save(); g.translate(t.x * P.W, t.y * P.H); g.rotate(t.r * Math.PI / 180); if (t.f) g.scale(-1, 1); g.drawImage(im, -w / 2, -h / 2, w, h); g.restore(); }
+  const fs = frameSVG(MK.fr, P.W, P.H, mkTeam()); if (fs) g.drawImage(await ld('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(fs)), 0, 0, P.W, P.H);
+  let q = .85, out = c.toDataURL('image/jpeg', q); while (out.length > 3.5e6 && q > .4) { q -= .15; out = c.toDataURL('image/jpeg', q); }
+  return out;
+}
+document.addEventListener('click', async e => {
+  if (mode.mode !== 'makeover') return; const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'mkto1' || b.id === 'mkto1b') { MK.step = 1; MK.status = ''; mkDraw(); window.scrollTo(0, 0); return; }
+  if (b.id === 'mkto2') { if (MK.photos.length === 1) { MK.pick = 0; MK.step = 3; } else MK.step = 2; MK.status = ''; mkDraw(); window.scrollTo(0, 0); return; }
+  if (b.dataset.mkp) { const i = +b.dataset.mkp; if (MK.pick !== i) { MK.pick = i; MK.st = []; MK.sel = null; MK.fr = 'none'; } MK.step = 3; MK.status = ''; mkDraw(); window.scrollTo(0, 0); return; }
+  if (b.dataset.stk) { const d = STK[b.dataset.stk]; MK.st.push({k: b.dataset.stk, x: .3 + Math.random() * .4, y: .3 + Math.random() * .3, w: d.w, r: 0, f: 0}); MK.sel = MK.st.length - 1; if (navigator.vibrate) navigator.vibrate(15); mkDraw(); return; }
+  if (b.dataset.mkf) { MK.fr = b.dataset.mkf; MK.status = MK.status === 'sent' ? 'edited' : MK.status; mkDraw(); return; }
+  if (b.dataset.mkc && MK.sel != null) { const t = MK.st[MK.sel], c = b.dataset.mkc;
+    if (c === 'sm') t.w = Math.max(.04, t.w / 1.2); if (c === 'lg') t.w = Math.min(1.2, t.w * 1.2); if (c === 'rl') t.r -= 12; if (c === 'rr') t.r += 12; if (c === 'fl') t.f = t.f ? 0 : 1;
+    if (c === 'del') MK.st.splice(MK.sel, 1); if (c === 'del' || c === 'ok') MK.sel = null; mkDraw(); return; }
+  if (b.id === 'mksend') { MK.sel = null; MK.status = 'busy'; mkDraw();
+    try { const data = await mkCompose(); if (!sendj({t:'photo', data, cap:'Christmas Makeover'})) throw 0; MK.waitTV = true; } catch (x) { MK.status = 'bad'; mkDraw(); } return; }
+});
+let mkDrag = null;
+document.addEventListener('pointerdown', e => { const s = e.target.closest && e.target.closest('#mked .stk'); if (!s) return; e.preventDefault();
+  const r = $('mked').getBoundingClientRect(), i = +s.dataset.i, t = MK.st[i]; mkDrag = {i, s, r, dx: e.clientX - (r.left + t.x * r.width), dy: e.clientY - (r.top + t.y * r.height), x0: e.clientX, y0: e.clientY, moved: false, id: e.pointerId};
+  try { s.setPointerCapture(e.pointerId); } catch (x) {} });
+document.addEventListener('pointermove', e => { if (!mkDrag || e.pointerId !== mkDrag.id) return; e.preventDefault(); const d = mkDrag, t = MK.st[d.i];
+  if (Math.abs(e.clientX - d.x0) + Math.abs(e.clientY - d.y0) > 6) d.moved = true;
+  t.x = Math.max(0, Math.min(1, (e.clientX - d.dx - d.r.left) / d.r.width)); t.y = Math.max(0, Math.min(1, (e.clientY - d.dy - d.r.top) / d.r.height)); d.s.style.left = t.x * 100 + '%'; d.s.style.top = t.y * 100 + '%'; }, {passive: false});
+const mkUp = e => { if (!mkDrag || e.pointerId !== mkDrag.id) return; const d = mkDrag; mkDrag = null; MK.sel = d.moved ? d.i : (MK.sel === d.i ? null : d.i); mkDraw(); };
+document.addEventListener('pointerup', mkUp); document.addEventListener('pointercancel', mkUp);
+document.addEventListener('change', async e => {
+  if ((e.target.id !== 'mkcam' && e.target.id !== 'mkpick') || !e.target.files.length) return; const fl = [...e.target.files].slice(0, 12);
+  MK.busy = true; MK_ERR = ''; mkDraw();
+  for (const f of fl) { try { const p = await loadPhoto(f); MK.photos.push(p); sendj({t:'photo', data: p.img, keep: true, cap: 'Christmas Makeover'}); await new Promise(r => setTimeout(r, 700)); } catch (x) { MK_ERR = 'A photo didn’t open. Try again, or choose one from your photos.'; } }
+  MK.busy = false; MK.step = 1; mkDraw();
+});
+
+let mkLast = '';
 render(); connect();
 </script>
 </body></html>

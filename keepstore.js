@@ -143,7 +143,7 @@ function addPhone(buf, team, cap){
   const id = 'm' + Date.now().toString(36) + crypto.randomBytes(3).toString('hex'), file = id + '.jpg';
   fs.writeFileSync(path.join(FILES, file), buf); const d = jpegSize(buf);
   const it = { id, file, ext: 'jpg', kind: 'image', size: buf.length, crc: (crcUpd(0xFFFFFFFF, buf) ^ 0xFFFFFFFF) >>> 0, w: d.w, h: d.h, taken: Date.now(), added: Date.now(),
-    caption: ((cap || 'Tonight’s recreation') + (team ? ' · ' + team : '')).replace(/[\u0000-\u001f]/g, ' ').slice(0, 140), name: cap ? 'elf-selfie.jpg' : 'phone-photo.jpg', phone: true };
+    caption: ((cap || 'Tonight’s recreation') + (team ? ' · ' + team : '')).replace(/[\u0000-\u001f]/g, ' ').slice(0, 140), name: !cap ? 'phone-photo.jpg' : /^Elf selfie/.test(cap) ? 'elf-selfie.jpg' : 'makeover.jpg', phone: true };
   items.push(it); save(); diskCache = null; return pub(it);
 }
 function clearPhone(){ const gone = items.filter(m => m.phone); items = items.filter(m => !m.phone); save(); diskCache = null;
