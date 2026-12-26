@@ -146,7 +146,7 @@ wss.on('connection', ws => {
       const tag = /^(?:[1-6]|gift)$/.test(String(m.tag)) ? String(m.tag) : null; if (!tag) return;
       if (!game.host) return send(ws, { t: 'scanres', ok: false, msg: 'Mission Control is not connected yet. Tell a grown-up!', retry: true });
       const sid = crypto.randomBytes(6).toString('hex'); game.scans.set(sid, ws); setTimeout(() => game.scans.delete(sid), 20000);
-      const p = game.players.get(m.pid); toHost({ t: 'scan', sid, tag, team: p ? p.team : null, name: p ? p.name : '' }); return;
+      const p = game.players.get(m.pid); toHost({ t: 'scan', sid, tag, pid: p ? p.pid : null, team: p ? p.team : null, name: p ? p.name : '', elf: p ? p.elf : '' }); return;
     }
     const p0 = ws.pid && game.players.get(ws.pid); if (!p0 || p0.ws !== ws) return;
     // extra players checked in on this phone (someone without a phone): "as" picks which one a selfie is for

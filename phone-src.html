@@ -270,7 +270,7 @@ function render(){
   }
   if (M === 'vote') {
     const v = local.vote;
-    app.innerHTML = `<small>Your verdict</small><div class="big">Is ${esc(mode.who || 'the suspect')}…</div><button type="button" class="vbtn n${v === 'naughty' ? ' sel' : ''}" data-vote="naughty">NAUGHTY</button><button type="button" class="vbtn y${v === 'nice' ? ' sel' : ''}" data-vote="nice">NICE</button><p>${v ? 'Vote counted! Tap again to change it.' : 'The jury decides!'}</p>`;
+    app.innerHTML = `<small>Your verdict</small><div class="big">Is ${esc(mode.who || 'the suspect')}…</div><button type="button" class="vbtn n${v === 'naughty' ? ' sel' : ''}" data-vote="naughty">NAUGHTY</button><button type="button" class="vbtn y${v === 'nice' ? ' sel' : ''}" data-vote="nice">NICE</button><p>${v ? 'Vote counted! Tap again to change it.' : 'The KIDS are the jury! Grown-ups: hand this phone to a kid.'}</p>`;
     return;
   }
   if (M === 'hunt') {
