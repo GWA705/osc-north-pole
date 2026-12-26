@@ -65,7 +65,7 @@ input.code{letter-spacing:.3em;text-transform:uppercase;font:400 34px "Lilita On
 .mic{width:100%;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15);border-radius:16px;padding:14px}
 .mtitle{font-weight:900}.mbar{height:22px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden;margin:10px 0 6px}
 .mbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#56e0a4,#ffcc4d,#ff6b6b);transition:width .1s}
-.mhint{font:900 20px/1.2 system-ui,sans-serif;color:#ffcc4d}.mnote{font-size:13px;opacity:.75;margin:8px 0 0}.btn.spin{background:rgba(255,204,77,.14);color:#ffcc4d;border:2px solid #ffcc4d;box-shadow:none;font-size:19px;padding:11px 16px;margin:6px 0 10px}.pastpics{margin:10px 0}.pastpics small{display:block;opacity:.8;margin-bottom:6px}.pastpics div{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}.pastpics button{padding:0;border:3px solid #ffcc4d;border-radius:50%;width:58px;height:58px;overflow:hidden;background:none}.pastpics img{width:100%;height:100%;object-fit:cover}.facechoice{margin:12px 0;padding:14px;border:2px solid #ffcc4d;border-radius:16px;background:rgba(255,204,77,.08)}.facechoice b{display:block;font-size:19px;color:#ffcc4d}.facechoice .btn{margin-top:10px}
+.mhint{font:900 20px/1.2 system-ui,sans-serif;color:#ffcc4d}.mnote{font-size:13px;opacity:.75;margin:8px 0 0}.btn.spin{background:rgba(255,204,77,.14);color:#ffcc4d;border:2px solid #ffcc4d;box-shadow:none;font-size:19px;padding:11px 16px;margin:6px 0 10px}.jteam{font:400 26px 'Lilita One',sans-serif;margin:6px 0 12px}.jteam b{color:var(--c);font-weight:400}.jgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;width:100%}.jn{all:unset;box-sizing:border-box;aspect-ratio:1;border-radius:50%;background:#fff;color:#c62a35;font:400 30px 'Lilita One',sans-serif;display:grid;place-items:center;border:4px solid #c62a35;cursor:pointer}.jn.ten{background:#ffcc4d;border-color:#fff;color:#7a1d10}.jn.on{transform:scale(1.12);box-shadow:0 0 0 5px #5ee39a}.jhint{margin-top:14px}.jpick{margin-top:14px}.jpick div{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:8px}.pastpics{margin:10px 0}.pastpics small{display:block;opacity:.8;margin-bottom:6px}.pastpics div{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}.pastpics button{padding:0;border:3px solid #ffcc4d;border-radius:50%;width:58px;height:58px;overflow:hidden;background:none}.pastpics img{width:100%;height:100%;object-fit:cover}.facechoice{margin:12px 0;padding:14px;border:2px solid #ffcc4d;border-radius:16px;background:rgba(255,204,77,.08)}.facechoice b{display:block;font-size:19px;color:#ffcc4d}.facechoice .btn{margin-top:10px}
 @media (prefers-reduced-motion:reduce){.bell.hit{animation:none}}
 .hform{display:grid;gap:10px;margin:8px 0 4px}.hform label{color:#c8d0ff;font-size:16px}.hform input{font:800 24px/1.2 inherit;font-family:inherit;text-align:center;text-transform:uppercase;letter-spacing:.06em;padding:14px;border-radius:14px;border:2px solid #6be3a8;background:#0e1440;color:#fff;width:100%;box-sizing:border-box}
 .bobble{transform-box:fill-box;transform-origin:50% 96%;animation:bobble 1.6s ease-in-out infinite}
@@ -204,6 +204,18 @@ function faceOn(svg, src){ if (!src) return svg; if (isCut(src)) { const c = fac
 function myElf(T){ return faceOn(elf(T.k, {tunic:T.c}), myFaceLocked ? myFace : (me.selfie || myFace)); }
 function pastPicks(){ const L = (me.selfies || []).filter(x => x !== me.selfie); if (!L.length && !(myFace && me.selfie)) return '';
   return `<div class="pastpics"><small>Or pick one from earlier:</small><div>${myFace && me.selfie ? `<button type="button" data-pastface><img src="${myFace}" alt="Your picture"></button>` : ''}${L.map((x, i) => `<button type="button" data-past="${i}"><img src="${x}" alt="Earlier selfie ${i + 1}"></button>`).join('')}</div></div>`; }
+// Elf Council judging: judges tap their score (and write it on their paddle card); it shows on their elf's paddle on the TV
+function myJudge(){ const J = mode.judges || []; if (me.judge && J.some(j => j.n === me.judge)) return me.judge;
+  const w = String(me.name || '').toLowerCase().replace(/[^a-z\s]/g, ' ').trim().split(/\s+/).filter(Boolean); if (!w.length) return null;
+  const hit = J.find(j => j.al.includes(w.join('')) || w.some(x => j.al.includes(x))); return hit ? hit.n : null; }
+function judgeHTML(){ const J = mode.judges || [], who = myJudge(), T = mode.team, js = me.js || {};
+  if (!who) return `<small>Elf Council</small><div class="big">⚖️ The judges are scoring${T ? `<br><span>${esc(T.n)}</span>` : '!'}</div><p>Watch the TV for the paddles!</p>
+    <details class="jpick"><summary>Are you on the Elf Council? Tap here</summary><div>${J.map(j => `<button type="button" class="link" data-judge="${esc(j.n)}">${esc(j.n)}</button>`).join('')}</div></details>`;
+  if (!T) return `<small>Judge ${esc(who)}</small><div class="big">⚖️ Get your paddle ready!</div><p>The first team's photo is coming up. Scoring starts in a moment.</p>`;
+  const v = js[T.id];
+  return `<small>Judge ${esc(who)}</small><div class="jteam" style="--c:${esc(T.c || '#ffcc4d')}">Score <b>${esc(T.n)}</b></div>
+    <div class="jgrid">${[1,2,3,4,5,6,7,8,9,10].map(n => `<button type="button" class="jn${v === n ? ' on' : ''}${n === 10 ? ' ten' : ''}" data-score="${n}">${n}</button>`).join('')}</div>
+    <p class="jhint">${v !== undefined ? `📺 Your elf is holding up <b>${v}</b>!<br>Write <b>${v}</b> on your card and hold it up HIGH. Tap another number to change it.` : 'Tap your score out of 10. Then write it on your card!'}</p>`; }
 function selfieBtn(){ return selfieBtn0() + (myFaceLocked ? '' : pastPicks()); }
 function selfieBtn0(){
   if (myFace && myFaceLocked) return `<div class="ok">⭐ Your official North Pole picture is on the TV!</div><label class="link" for="selfie">📸 Take a fun selfie for the album &amp; bloopers</label><input id="selfie" type="file" accept="image/*" capture="user" hidden>${local.sf === 'busy' ? '<p>Sending…</p>' : local.sf === 'bad' ? '<div class="no">That selfie didn’t send. Try again!</div>' : local.sf === 'ok' ? '<div class="ok">📸 Saved for the bloopers!</div>' : ''}`;
@@ -243,6 +255,7 @@ function render(){
       ${huntMsg()}<p class="mnote">Or run the card to Mission Control!</p>`;
     return;
   }
+  if (M === 'mkjudge') { app.innerHTML = judgeHTML(); return; }
   if (M === 'makeover') { const h = mkHTML(); if (mkDrag || (mkLast === h && app.querySelector('.mksteps'))) return; mkLast = h; app.innerHTML = h; return; }
   if (M === 'mkvote') { const opts = (mode.teams || []).filter(t => t.id !== me.team); const v = local.mkv;
     app.innerHTML = opts.length ? `<small>Round 2 · Vote</small><div class="big">Which team photo is <span>the best?</span></div><p>Look at the TV, then tap your favourite.</p>
@@ -306,6 +319,9 @@ document.addEventListener('click', e => {
     joinError = ''; me.elf = elfName(me.name, me.team); store.set(me); if (connected) join(); render(); return; }
   if (b.dataset.past !== undefined) { const L = (me.selfies || []).filter(x => x !== me.selfie), d = L[+b.dataset.past]; if (d && sendj({t:'selfie', data:d, reuse:true})) { me.selfie = d; me.faceOk = 0; local.sf = 'busy'; try { store.set(me); } catch (x) {} } render(); return; }
   if (b.dataset.pastface !== undefined) { me.selfie = null; me.faceOk = 1; sendj({t:'selfieclear'}); try { store.set(me); } catch (x) {} render(); return; }
+  if (b.dataset.judge) { me.judge = b.dataset.judge; try { store.set(me); } catch (x) {} render(); return; }
+  if (b.dataset.score && mode.mode === 'mkjudge' && mode.team) { const v = +b.dataset.score, who = myJudge(); if (!who) return; (me.js = me.js || {})[mode.team.id] = v; try { store.set(me); } catch (x) {}
+    sendj({t:'jscore', team: mode.team.id, judge: who, v}); if (navigator.vibrate) navigator.vibrate(30); render(); return; }
   if (b.dataset.spin !== undefined) { if (local.spinning) return; local.spinning = 1; b.disabled = true; const el = $('elfnm'); let n = 0;
     const tick = () => { const nm = elfName(me.name, me.team, Math.random()); if (el) el.textContent = nm; if (++n < 14) return setTimeout(tick, 60 + n * 12);
       me.elf = nm; try { store.set(me); } catch (x) {} local.spinning = 0; if (navigator.vibrate) navigator.vibrate(30); if (connected) join(); render(); };
