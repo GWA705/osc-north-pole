@@ -160,7 +160,7 @@ function onMsg(m){
   else if (m.t === 'badteam') { setTeams(m.teams); me.team = null; joined = false; store.set(me); joinError = 'Pick your team again.'; render(); }
   else if (m.t === 'joined') { joined = true; me.pid = m.pid; store.set(me); hostOn = m.host; badge(); render(); if (me.selfie) sendj({t:'selfie', data:me.selfie, quiet:true}); }
   else if (m.t === 'selfieok') { local.sf = 'ok'; render(); }
-  else if (m.t === 'myface') { if (typeof m.data === 'string' && /^data:image\/(png|jpeg);base64,/.test(m.data)) { myFace = m.data; myFaceLocked = !!m.locked; render(); } }
+  else if (m.t === 'myface') { if (typeof m.data === 'string' && /^data:image\/(png|jpeg);base64,/.test(m.data)) { myFace = m.data; myFaceLocked = !!m.locked; myFaceOwnHat = !!m.ownHat; render(); } }
   else if (m.t === 'selfiebad') { local.sf = 'bad'; render(); }
   else if (m.t === 'badcode') { me.code = ''; store.set(me); joinError = 'That code didn’t work. Check the TV and try again.'; render(); }
   else if (m.t === 'mode') { const was = mode; mode = m.mode || {mode:'watch'}; if (mode.mode !== 'sing' && SM.on) micStop(); if (mode.mode !== was.mode || mode.n !== was.n || mode.key !== was.key) { local = {}; } render(); }
@@ -183,7 +183,17 @@ document.addEventListener('submit', e => { if (e.target.id !== 'hform') return; 
   if (!n) { local.hres = {ok:false, msg: v.trim() ? 'Hmm, that’s not one of Santa’s reindeer. Check the name on the card!' : 'Type the name from the card first!'}; render(); return; }
   local.hres = {wait: true}; render(); if (!sendj({t:'scan', tag:String(n), pid:me.pid})) { local.hres = {ok:false, msg:'Not connected. Try again in a moment!'}; render(); } });
 /* Elf selfie: taken once on the phone, popped up on the TV on an elf body, saved to the family album */
-function faceOn(svg, src){ if (!src) return svg; const id = (svg.match(/clipPath id="([^"]+)"/) || [])[1]; if (!id) return svg;
+// cut-out faces (PNG with a see-through background): the real head sits under the elf hat, no circle
+function isCut(src){ return /^data:image\/png/i.test(src||''); }
+function faceCut(svg, src){ const a = svg.indexOf('<circle cx="100" cy="92" r="62"'), h = svg.indexOf('<path d="M40 64 Q52 4'), pom = '<circle cx="177" cy="16" r="11" fill="#fff"/>';
+  if (a < 0 || h < 0) return null;
+  const own = src === myFace && myFaceOwnHat;
+  const img = own ? `<image href="${esc(src)}" x="20" y="-62" width="160" height="236" preserveAspectRatio="xMidYMax meet" style="filter:drop-shadow(0 2px 3px rgba(0,0,0,.45))"/>`
+    : `<image href="${esc(src)}" x="38" y="16" width="124" height="158" preserveAspectRatio="xMidYMax meet" style="filter:drop-shadow(0 2px 3px rgba(0,0,0,.45))"/>`;
+  let out = svg.slice(0, a) + '<g class="bobble"><g transform="translate(100 160) scale(1.35) translate(-100 -160)">' + img + (own ? pom.replace('r="11" fill="#fff"', 'r="0" fill="none"') + svg.slice(svg.indexOf(pom) + pom.length) : svg.slice(h)); const b = out.indexOf(own ? pom.replace('r="11" fill="#fff"', 'r="0" fill="none"') : pom);
+  out = out.slice(0, b + pom.length) + '</g></g>' + out.slice(b + pom.length);
+  return out.replace('viewBox="0 -30 200 330"', 'viewBox="0 -90 200 390"'); }
+function faceOn(svg, src){ if (!src) return svg; if (isCut(src)) { const c = faceCut(svg, src); if (c) return c; } const id = (svg.match(/clipPath id="([^"]+)"/) || [])[1]; if (!id) return svg;
   const img = `<image href="${esc(src)}" x="42" y="34" width="116" height="116" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"/>`;
   const hat = svg.indexOf('<path d="M40 64 Q52 4'); if (hat < 0) return svg.replace(/<\/svg>\s*$/, img + '</svg>');
   // bobblehead: a photo face gets a big head that wobbles on the elf's neck
@@ -205,7 +215,7 @@ function selfieBtn0(){
 async function makeSelfie(f){ const bmp = await createImageBitmap(f, {imageOrientation:'from-image'}); const S = 480;
   const side = Math.min(bmp.width, bmp.height), sx = (bmp.width - side) / 2, sy = Math.max(0, (bmp.height - side) * .3);
   const c = document.createElement('canvas'); c.width = S; c.height = S; c.getContext('2d').drawImage(bmp, sx, sy, side, side, 0, 0, S, S); return c.toDataURL('image/jpeg', .85); }
-let myFace = '', myFaceLocked = false; // the picture provided ahead of time for this person (from the server), shown first so they can agree to use it
+let myFace = '', myFaceLocked = false, myFaceOwnHat = false; // the picture provided ahead of time for this person (from the server), shown first so they can agree to use it
 let joinError = '', local = {}, scanRes = null, pickTeam = null, codeChecked = false;
 function render(){
   if (TAG) return renderScan();

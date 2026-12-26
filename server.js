@@ -57,7 +57,7 @@ function faceFor(name){ const m = faceMeta(name); if (!m) return null;
   try { const abs = SHOW.backup().abs(m.file); if (!abs) return null; const buf = fs.readFileSync(abs); if (buf.length > 900000) return null;
     return 'data:' + (/\.png$/i.test(m.file) ? 'image/png' : 'image/jpeg') + ';base64,' + buf.toString('base64'); } catch (e) { return null; } }
 const faceLocked = name => { const m = faceMeta(name); return !!(m && m.lockFace); };
-function sendMyFace(ws, p){ const d = faceFor(p.name); if (d) send(ws, { t: 'myface', data: d, locked: faceLocked(p.name) }); }
+function sendMyFace(ws, p){ const d = faceFor(p.name); if (d) { const m = faceMeta(p.name) || {}; send(ws, { t: 'myface', data: d, locked: faceLocked(p.name), ownHat: !!m.ownHat }); } }
 function pushRoster(){ toHost({ t: 'players', list: roster() }); }
 function broadcast(o){ for (const p of game.players.values()) send(p.ws, o); }
 
