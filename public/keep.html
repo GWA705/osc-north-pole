@@ -2,7 +2,8 @@
 <title>Take tonight home</title>
 <meta name="robots" content="noindex">
 <meta name="claude:search" content="A keepsake album page for a family Christmas game show night. People browse the evening's photos and videos in a grid, open them full screen and save copies, and read the cast list and the family awards. Night-sky theme with gold lettering, like the end credits of a film.">
-<style>:root{box-sizing:border-box}img{max-width:100%}</style>
+<style>:root{box-sizing:border-box}img{max-width:100%}.elflist{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin:8px 0 22px}.elflist h3{grid-column:1/-1;margin:10px 0 0;font-size:15px;opacity:.75;text-transform:uppercase;letter-spacing:.08em}.elflist .elf{background:rgba(255,255,255,.07);border-radius:12px;padding:10px 12px}.elflist .elf b{display:block;color:#ffcc4d}.elflist .elf span{font-size:13px;opacity:.8}
+</style>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800;900&display=swap">
 <style>
@@ -131,6 +132,7 @@ footer p{margin:4px 0}
 
 <main>
   <section id="album"><div class="wrap">
+    <section id="elves" hidden><div class="head"><h2>🧝 Tonight's Elf Agents</h2><a class="btn" href="elves.txt" download>⬇ Save the elf names</a></div><div id="elflist" class="elflist"></div></section>
     <div class="head"><h2>Photos and videos from the night</h2><span id="count"></span><a class="btn" id="getall" hidden href="all.zip" download>⬇ Download everything</a></div>
     <div class="tools" id="tools" hidden>
       <p>Only you see this bar. Add photos and videos from the night (photos, and videos up to 400 MB each). Everyone with the family link sees them straight away.</p>
@@ -196,7 +198,9 @@ const fileUrl = m => 'f/' + encodeURIComponent(m.id);
 const thumbUrl = m => m.thumb ? 't/' + encodeURIComponent(m.id) : (m.kind === 'video' ? '' : fileUrl(m));
 const mb = n => (n / 1048576 >= 1000 ? (n / 1073741824).toFixed(1) + ' GB' : Math.max(1, Math.round(n / 1048576)) + ' MB');
 const iOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-function render(){
+function renderElves(){ const L = KEEP.elves || []; $('elves').hidden = !L.length; let team = null;
+  $('elflist').innerHTML = L.map(e => { const h = e.team !== team ? `<h3>${esc(e.team || '')}</h3>` : ''; team = e.team; return h + `<div class="elf"><b>${esc(e.elf)}</b>${e.name ? `<span>${esc(e.name)}</span>` : ''}</div>`; }).join(''); }
+function render(){ renderElves();
   $('count').textContent = items.length ? `${items.length} ${items.length === 1 ? 'memory' : 'memories'}` : '';
   $('empty').hidden = items.length > 0; phoneNote();
   const total = items.reduce((n, m) => n + (m.size || 0), 0);

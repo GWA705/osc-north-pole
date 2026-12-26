@@ -54,6 +54,7 @@ ol button.sure{background:var(--gold);color:#241800}
 .pad button:active{transform:scale(.97)}
 .pad button:disabled{opacity:.4}
 .flash{animation:fl .5s}
+.nxb{grid-column:1/-1;margin:0;padding:12px 14px;border-radius:16px;text-align:center;font:400 22px 'Lilita One',system-ui,sans-serif}.nxb[hidden]{display:none}.nxb.play{background:#2a2440;color:#ffcc4d;border:2px solid #ffcc4d}.nxb.ready{background:#1f9e4f;color:#fff;border:2px solid #fff}#next.go{box-shadow:0 0 0 4px #5ee39a;animation:nxg 1.2s ease-in-out infinite}@keyframes nxg{50%{box-shadow:0 0 0 9px rgba(94,227,154,.35)}}
 @keyframes fl{from{box-shadow:0 0 0 6px var(--green)}to{box-shadow:0 0 0 0 transparent}}
 #cover{position:fixed;inset:0;background:rgba(6,10,36,.94);display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;z-index:5}
 #cover[hidden],[hidden]{display:none}
@@ -84,7 +85,7 @@ ol button.sure{background:var(--gold);color:#241800}
   <details id="jump"><summary>Jump to a scene</summary><ol id="scenes"></ol></details>
   <p class="tip">Keep this page private. Tip: Share → Add to Home Screen, and it opens like an app.</p>
 </main>
-<div class="pad"><button type="button" id="back" data-cmd="back" aria-label="Back one step">◀ Back</button><button type="button" id="next" data-cmd="next" aria-label="Next step">Next ▶</button></div>
+<div class="pad"><div class="nxb" id="nxb" hidden></div><button type="button" id="back" data-cmd="back" aria-label="Back one step">◀ Back</button><button type="button" id="next" data-cmd="next" aria-label="Next step">Next ▶</button></div>
 <div id="cover"><div><h2 id="ctitle">Connecting…</h2><p id="ctext">One moment.</p></div></div>
 <script>
 /*__RC__*/
@@ -117,6 +118,7 @@ function render(){
   if (!S) return;
   $('scene').textContent = S.scene || ''; $('step').textContent = `Step ${S.idx + 1} of ${S.n}`;
   $('who').textContent = S.who ? S.who + ' says' : '';
+  const nb = $('nxb'); nb.hidden = !ok; nb.className = 'nxb ' + (S.talk ? 'play' : 'ready'); nb.textContent = S.talk ? `⏳ ${S.who || 'Gary'} is talking… wait` : S.idx + 1 >= S.n ? '🎉 That’s the show!' : S.timed ? '⏱ Round running: press NEXT when it ends' : '▶ Ready: press NEXT'; $('next').classList.toggle('go', ok && !S.talk);
   const ln = $('line'); ln.textContent = S.line || 'No one speaks on this step. Press Next when you are ready.'; ln.className = 'line' + (S.line ? '' : ' none');
   $('note').hidden = !S.note; $('note').textContent = S.note ? '👉 ' + S.note : '';
   $('upcard').hidden = S.idx + 1 >= S.n;

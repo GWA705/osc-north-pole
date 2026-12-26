@@ -42,6 +42,7 @@ ol.how{margin:0;padding-left:22px;color:var(--muted);display:grid;gap:6px}ol.how
 .dock{position:fixed;left:0;right:0;bottom:0;padding:12px max(16px,env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:rgba(7,11,34,.94);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-top:1px solid var(--line)}
 .dock div{max-width:568px;margin:0 auto;display:grid;gap:6px;text-align:center;font-weight:900}
 .warn{background:#5a1422;color:#fff;border-radius:14px;padding:12px 14px;font-weight:900}
+.todo{list-style:none;margin:0;padding:0;display:grid;gap:6px}.todo li{font-weight:800}.todo li.done{opacity:.6}.todo li span{color:#9ff0c4;font-size:13px}.todo a{color:inherit}h2.left{margin:6px 0 0;font-size:17px}.news{border-color:#ffcc4d}.news ul{margin:0;padding-left:18px;display:grid;gap:6px}
 .okmsg{background:#123f2a;color:#d9ffe9;border-radius:14px;padding:12px 14px;font-weight:900}
 .prog{height:12px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden}.prog i{display:block;height:100%;background:linear-gradient(90deg,var(--pine),var(--aurora));transition:width .4s}
 </style>
@@ -139,7 +140,7 @@ function render(){
     const part = UPS.filter(u => u.item === it.id && !u.done && !Q.some(x => x.id === u.id || (x.file.name === u.name && x.file.size === u.size)));
     const accept = it.kind === 'video' ? 'video/*' : it.kind === 'image' ? 'image/*' : 'image/*,video/*';
     const noun = it.kind === 'video' ? 'video' : it.kind === 'image' ? 'photos' : 'photo or video';
-    return `<section class="card${mine.length ? ' done' : ''}">
+    return `<section class="card${mine.length ? ' done' : ''}" id="it-${esc(it.id)}">
       <h2>${esc(it.title)}</h2>
       ${it.who ? `<div class="who">${esc(it.who)}</div>` : ''}
       ${it.what ? `<p>${esc(it.what)}</p>` : ''}
@@ -159,7 +160,8 @@ function render(){
   $('app').innerHTML = `
     <header><small>${esc(C.team || 'North Pole drop box')}</small><h1>${esc(C.title || 'Send your videos')}</h1></header>
     ${C.intro ? `<p>${esc(C.intro)}</p>` : ''}
-    ${need.length ? (have === need.length ? `<div class="okmsg">🎉 All ${need.length} videos are in. Thank you! You can add more takes or photos any time.</div>` : `<div class="card"><b>${have} of ${need.length} sent</b><div class="prog"><i style="width:${(have / need.length * 100).toFixed(0)}%"></i></div>${C.due ? `<p>Please send everything by ${esc(C.due)}.</p>` : ''}</div>`) : ''}
+    ${need.length ? (have === need.length ? `<div class="okmsg">🎉 All ${need.length} videos are in. Thank you! You can add more takes or photos any time.</div>` : `<div class="card"><b>${have} of ${need.length} sent</b><div class="prog"><i style="width:${(have / need.length * 100).toFixed(0)}%"></i></div>${C.due ? `<p>Please send everything by ${esc(C.due)}.</p>` : ''}<h2 class="left">Still to do</h2><ul class="todo">${need.map(i => { const ok = UPS.some(u => u.item === i.id && u.done); return `<li class="${ok ? 'done' : ''}">${ok ? '✓' : '○'} <a href="#it-${esc(i.id)}">${esc(i.title)}</a>${ok ? ' <span>sent</span>' : ''}</li>`; }).join('')}</ul></div>`) : ''}
+    ${C.news && C.news.length ? `<section class="card news"><h2>✨ What's new</h2><ul>${C.news.map(n => `<li>${esc(n)}</li>`).join('')}</ul></section>` : ''}
     ${C.how && C.how.length ? `<section class="card"><h2>How it works</h2><ol class="how">${C.how.map(h => `<li>${esc(h)}</li>`).join('')}</ol></section>` : ''}
     ${!online ? '<div class="warn">No internet right now. Uploads carry on by themselves when you are back online.</div>' : ''}
     ${items}`;

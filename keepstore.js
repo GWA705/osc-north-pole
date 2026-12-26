@@ -20,6 +20,14 @@ const crcUpd = (c, b) => { for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i])
 const readJson = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return d; } };
 const writeJson = (f, o) => { const t = f + '.tmp' + process.pid; fs.writeFileSync(t, JSON.stringify(o)); fs.renameSync(t, f); };
 let items = readJson(DB, []);
+// tonight's elf names (real name -> elf name), kept for the album page and the download
+const ELVES = path.join(ROOT.dir, 'elves.json'); let elves = readJson(ELVES, {});
+function setElf(pid, name, elf, team){ if (!pid || !elf) return; const o = elves[pid]; if (o && o.elf === elf && o.name === name && o.team === team) return;
+  elves[pid] = { name: String(name || '').slice(0, 20), elf: String(elf).slice(0, 48), team: String(team || '').slice(0, 40), at: Date.now() }; try { writeJson(ELVES, elves); } catch (e) {} }
+const elfList = () => Object.values(elves).filter((e, i, L) => L.findIndex(x => x.name === e.name && x.elf === e.elf) === i).sort((a, b) => (a.team || '').localeCompare(b.team || '') || a.at - b.at);
+function elfText(){ const L = elfList(); if (!L.length) return null; let t = 'OPERATION SAVE CHRISTMAS - Tonight\'s Elf Agents\r\n\r\n', team = null;
+  for (const e of L) { if (e.team !== team) { team = e.team; t += (team ? '\r\n' + team + '\r\n' : '\r\n'); } t += '  ' + (e.name ? e.name + ': ' : '') + e.elf + '\r\n'; }
+  return Buffer.from(t, 'utf8'); }
 const save = () => writeJson(DB, items);
 const info = () => readJson(INFO, { awards: [], cast: [], tagline: '' });
 const pub = m => ({ phone: !!m.phone, id: m.id, kind: m.kind, w: m.w, h: m.h, caption: m.caption, taken: m.taken, added: m.added, size: m.size, ext: m.ext, thumb: !!m.thumb, file: !!m.file });
@@ -81,14 +89,19 @@ function zipAll(res){
     const c = Buffer.alloc(46); c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(20, 4); c.writeUInt16LE(20, 6); c.writeUInt16LE(0x0800, 8); c.writeUInt16LE(dt.t, 12); c.writeUInt16LE(dt.d, 14); c.writeUInt32LE(m.crc >>> 0, 16); c.writeUInt32LE(m.size, 20); c.writeUInt32LE(m.size, 24); c.writeUInt16LE(name.length, 28); c.writeUInt32LE(off, 42);
     parts.push({ head: Buffer.concat([h, name]), file: path.join(FILES, m.file) }); cen.push(Buffer.concat([c, name])); off += 30 + name.length + m.size;
   });
-  const cd = Buffer.concat(cen); const end = Buffer.alloc(22); end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(list.length, 8); end.writeUInt16LE(list.length, 10); end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(off, 16);
+  const et = elfText(); if (et) { const name = Buffer.from('Elf-Agents-names.txt'), dt = dosTime(new Date()), crc = (crcUpd(0xFFFFFFFF, et) ^ 0xFFFFFFFF) >>> 0;
+    const h = Buffer.alloc(30); h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(20, 4); h.writeUInt16LE(0x0800, 6); h.writeUInt16LE(dt.t, 10); h.writeUInt16LE(dt.d, 12); h.writeUInt32LE(crc, 14); h.writeUInt32LE(et.length, 18); h.writeUInt32LE(et.length, 22); h.writeUInt16LE(name.length, 26);
+    const c = Buffer.alloc(46); c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(20, 4); c.writeUInt16LE(20, 6); c.writeUInt16LE(0x0800, 8); c.writeUInt16LE(dt.t, 12); c.writeUInt16LE(dt.d, 14); c.writeUInt32LE(crc, 16); c.writeUInt32LE(et.length, 20); c.writeUInt32LE(et.length, 24); c.writeUInt16LE(name.length, 28); c.writeUInt32LE(off, 42);
+    parts.push({ head: Buffer.concat([h, name]), buf: et }); cen.push(Buffer.concat([c, name])); off += 30 + name.length + et.length; }
+  const nAll = parts.length;
+  const cd = Buffer.concat(cen); const end = Buffer.alloc(22); end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(nAll, 8); end.writeUInt16LE(nAll, 10); end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(off, 16);
   res.writeHead(200, { ...H, 'content-type': 'application/zip', 'content-length': off + cd.length + 22, 'content-disposition': `attachment; filename="Christmas-2026-${list.length}-memories.zip"`, 'cache-control': 'no-store' });
-  let i = 0; const next = () => { if (i >= parts.length) { res.write(cd); return res.end(end); } const p = parts[i++]; res.write(p.head); const s = fs.createReadStream(p.file); s.on('error', () => res.destroy()); s.pipe(res, { end: false }); s.on('end', next); };
+  let i = 0; const next = () => { if (i >= parts.length) { res.write(cd); return res.end(end); } const p = parts[i++]; res.write(p.head); if (p.buf) { res.write(p.buf); return next(); } const s = fs.createReadStream(p.file); s.on('error', () => res.destroy()); s.pipe(res, { end: false }); s.on('end', next); };
   next();
 }
 
 function page(res, editor, base){
-  const data = { editor, base, info: info(), items: ordered().map(pub) };
+  const data = { editor, base, info: info(), items: ordered().map(pub), elves: elfList().map(e => ({ name: e.name, elf: e.elf, team: e.team })) };
   res.writeHead(200, { ...H, 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
   res.end(PAGE.replace('/*__KEEP__*/', () => 'const KEEP = ' + JSON.stringify(data).replace(/</g, '\\u003c').replace(/[\u2028\u2029]/g, c => '\\u' + c.charCodeAt(0).toString(16)) + ';'));
 }
@@ -97,6 +110,7 @@ function page(res, editor, base){
 async function handle(req, res, sub, editor, base){
   const [a, b, c] = sub; const m = (b && items.find(x => x.id === b)) || null;
   if (!a && req.method === 'GET') return page(res, editor, base);
+  if (a === 'elves.txt' && req.method === 'GET') { const t = elfText() || Buffer.from('No elf names yet.'); res.writeHead(200, { ...H, 'content-type': 'text/plain; charset=utf-8', 'content-disposition': 'attachment; filename="Elf-Agents-names.txt"', 'cache-control': 'no-store' }); return res.end(t); }
   if (a === 'list' && req.method === 'GET') return json(res, 200, { items: ordered().map(pub), ...(editor ? { space: space(), used: used(), persistent: ROOT.persistent, disk: disk() } : {}) });
   if (a === 'all.zip' && req.method === 'GET') return zipAll(res);
   if ((a === 'f' || a === 't') && (req.method === 'GET' || req.method === 'HEAD')) {
@@ -155,4 +169,4 @@ function readBody(req, cap){ return new Promise((ok, no) => { let s = ''; req.se
 const files = () => ordered().map(m => ({ id: m.id, abs: path.join(FILES, m.file), ext: m.ext, kind: m.kind, caption: m.caption || '', name: m.name || '', taken: m.taken, added: m.added }));
 const backupMeta = () => ({ info: info(), items: ordered().map(pub) });
 
-module.exports = { addPhone, clearPhone, handle, ROOT, disk, count: () => ordered().length, files, backupMeta };
+module.exports = { setElf, elfText, addPhone, clearPhone, handle, ROOT, disk, count: () => ordered().length, files, backupMeta };

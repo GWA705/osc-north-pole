@@ -44,6 +44,20 @@ const KINDS = new Set(['kid', 'you', 'grandma', 'grandpa', 'dave', 'baby']);
 function cleanTeams(list){ return (Array.isArray(list) ? list : []).slice(0, 8).map(t => ({ id: String(t && t.id || '').toLowerCase().replace(/[^a-z]/g, '').slice(0, 12), n: clean(t && t.n, 24), c: /^#[0-9a-f]{6}$/i.test(t && t.c) ? t.c : '#3a6fd8', k: KINDS.has(t && t.k) ? t.k : 'kid', sub: clean(t && t.sub, 24) })).filter(t => t.id && t.n); }
 function roster(){ return [...game.players.values()].map(p => ({ pid: p.pid, name: p.name, team: p.team, elf: p.elf, online: !!(p.ws && p.ws.readyState === 1) })); }
 function toHost(o){ send(game.host, o); }
+// the picture provided ahead of time for this person: media "face_<first name>", or one whose meta lists the name in "aliases".
+// Meta "lockFace" keeps that picture on the TV (their selfies still go to the album and the bloopers). No names live in this code.
+function faceMeta(name){ const w = String(name || '').toLowerCase().replace(/[^a-z\s]/g, ' ').trim().split(/\s+/).filter(Boolean); if (!w.length) return null;
+  let media; try { media = SHOW.backup().view.media || {}; } catch (e) { return null; }
+  const ok = m => m && m.file && m.status !== 'rejected';
+  const joined = w.join(''); if (ok(media['face_' + joined])) return media['face_' + joined];
+  for (const k of w) { if (ok(media['face_' + k])) return media['face_' + k];
+    for (const [id, m] of Object.entries(media)) if (id.startsWith('face_') && ok(m) && Array.isArray(m.aliases) && m.aliases.includes(k)) return m; }
+  return null; }
+function faceFor(name){ const m = faceMeta(name); if (!m) return null;
+  try { const abs = SHOW.backup().abs(m.file); if (!abs) return null; const buf = fs.readFileSync(abs); if (buf.length > 900000) return null;
+    return 'data:' + (/\.png$/i.test(m.file) ? 'image/png' : 'image/jpeg') + ';base64,' + buf.toString('base64'); } catch (e) { return null; } }
+const faceLocked = name => { const m = faceMeta(name); return !!(m && m.lockFace); };
+function sendMyFace(ws, p){ const d = faceFor(p.name); if (d) send(ws, { t: 'myface', data: d, locked: faceLocked(p.name) }); }
 function pushRoster(){ toHost({ t: 'players', list: roster() }); }
 function broadcast(o){ for (const p of game.players.values()) send(p.ws, o); }
 
@@ -93,7 +107,7 @@ wss.on('connection', ws => {
     if (m.t === 'host') {
       if (m.key !== HOST_KEY) return send(ws, { t: 'denied' });
       if (game.host && game.host !== ws) { send(game.host, { t: 'replaced' }); try { game.host.close(); } catch (e) {} }
-      game.host = ws; ws.role = 'host'; if (m.teams) game.teams = cleanTeams(m.teams); send(ws, { t: 'hosted', code: CODE }); pushRoster(); for (const q of game.players.values()) if (q.selfie) send(ws, { t: 'selfie', pid: q.pid, team: q.team, name: q.name, elf: q.elf, data: q.selfie, quiet: true }); toRemotes({ t: 'rchost', on: true }); if (game.remotes.size) send(ws, { t: 'rchello' }); broadcast({ t: 'hoston', on: true }); for (const c of wss.clients) if (c.codeOk && c.role !== 'host') send(c, { t: 'teams', teams: game.teams, host: true }); return;
+      game.host = ws; ws.role = 'host'; if (m.teams) game.teams = cleanTeams(m.teams); send(ws, { t: 'hosted', code: CODE }); pushRoster(); for (const q of game.players.values()) if (q.selfie) send(ws, { t: 'selfie', pid: q.pid, team: q.team, name: q.name, elf: q.elf, data: q.selfie, quiet: true, locked: faceLocked(q.name) && !!faceFor(q.name) }); toRemotes({ t: 'rchost', on: true }); if (game.remotes.size) send(ws, { t: 'rchello' }); broadcast({ t: 'hoston', on: true }); for (const c of wss.clients) if (c.codeOk && c.role !== 'host') send(c, { t: 'teams', teams: game.teams, host: true }); return;
     }
     if (ws.role === 'host') {
       if (m.t === 'mode') { game.mode = m.mode && typeof m.mode === 'object' ? m.mode : { mode: 'watch' }; broadcast({ t: 'mode', mode: game.mode }); }
@@ -123,8 +137,8 @@ wss.on('connection', ws => {
       const pid = /^[a-z0-9]{6,24}$/.test(m.pid || '') ? m.pid : crypto.randomBytes(8).toString('hex');
       const prev = game.players.get(pid); if (prev && prev.ws && prev.ws !== ws) { try { prev.ws.close(); } catch (e) {} }
       const p = { pid, team, name: clean(m.name, 20), elf: clean(m.elf, 48), ws };
-      game.players.set(pid, p); ws.role = 'phone'; ws.pid = pid;
-      send(ws, { t: 'joined', pid, code: CODE, host: !!game.host }); send(ws, { t: 'mode', mode: game.mode }); pushRoster(); return;
+      game.players.set(pid, p); ws.role = 'phone'; ws.pid = pid; try { const tm = game.teams.find(t => t.id === team); KEEP.setElf(pid, p.name, p.elf, tm ? tm.n : ''); } catch (e) {}
+      send(ws, { t: 'joined', pid, code: CODE, host: !!game.host }); send(ws, { t: 'mode', mode: game.mode }); pushRoster(); sendMyFace(ws, p); return;
     }
     if (m.t === 'scan') { // a hunt tag opened straight from the phone camera (may not have joined)
       const tag = /^(?:[1-6]|gift)$/.test(String(m.tag)) ? String(m.tag) : null; if (!tag) return;
@@ -137,11 +151,13 @@ wss.on('connection', ws => {
     else if (m.t === 'vote') { if (m.v === 'naughty' || m.v === 'nice') toHost({ t: 'vote', pid: p.pid, team: p.team, v: m.v }); }
     else if (m.t === 'sing') { const now = Date.now(); if (now - (p.lastSing || 0) >= 120) { p.lastSing = now; toHost({ t: 'sing', pid: p.pid, team: p.team, lv: Math.max(0, Math.min(1, +m.lv || 0)) }); } }
     else if (m.t === 'jingle') toHost({ t: 'jingle', n: Math.max(1, Math.min(10, +m.n || 1)), team: p.team });
+    else if (m.t === 'selfieclear') { if (p.selfie) { p.selfie = null; toHost({ t: 'selfieclear', pid: p.pid }); } return; }
     else if (m.t === 'selfie') { // elf selfie: shown on the TV on an elf body, saved to the keepsake album (quiet = resent after a reconnect)
       if (typeof m.data !== 'string' || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(m.data) || m.data.length > 1.2e6) return send(ws, { t: 'selfiebad' });
       const quiet = !!m.quiet && p.selfie === m.data; const isNew = p.selfie !== m.data; p.selfie = m.data;
-      toHost({ t: 'selfie', pid: p.pid, team: p.team, name: p.name, elf: p.elf, data: m.data, quiet: quiet || !isNew });
-      let saved = false; if (isNew && !m.quiet) { const now = Date.now(); if (now - (p.lastSelfie || 0) > 2500) { p.lastSelfie = now;
+      // locked faces (media meta lockFace): the selfie goes to the album and bloopers, the TV keeps the provided picture
+      toHost({ t: 'selfie', pid: p.pid, team: p.team, name: p.name, elf: p.elf, data: m.data, quiet: quiet || !isNew, locked: faceLocked(p.name) && !!faceFor(p.name) });
+      let saved = false; if (isNew && !m.quiet && !m.reuse) { const now = Date.now(); if (now - (p.lastSelfie || 0) > 2500) { p.lastSelfie = now;
         try { const tm = game.teams.find(t => t.id === p.team); saved = !!KEEP.addPhone(Buffer.from(m.data.slice(m.data.indexOf(',') + 1), 'base64'), tm ? tm.n : '', 'Elf selfie · ' + (p.elf || p.name || 'an elf')); } catch (e) { console.error('selfie save', e.message); } } }
       if (!m.quiet) send(ws, { t: 'selfieok', saved }); }
     else if (m.t === 'photo') { if (typeof m.data === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(m.data) && m.data.length < 3.9e6) {

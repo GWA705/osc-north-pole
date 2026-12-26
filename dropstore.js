@@ -112,7 +112,7 @@ async function handleAdmin(req, res, sub){
     const s = (v, n) => String(v || '').slice(0, n);
     const items = (Array.isArray(o.items) ? o.items : []).slice(0, 20).map(i => ({ id: s(i.id, 30).replace(/[^\w-]/g, ''), slot: s(i.slot, 30).replace(/[^\w-]/g, ''), kind: ['video', 'image', 'both'].includes(i.kind) ? i.kind : 'both',
       title: s(i.title, 120), who: s(i.who, 160), what: s(i.what, 800), tips: (Array.isArray(i.tips) ? i.tips : []).slice(0, 8).map(t => s(t, 300)), lines: (Array.isArray(i.lines) ? i.lines : []).slice(0, 12).map(l => [s(l[0], 8), s(l[1], 80), s(l[2], 400)]) }));
-    writeJson(CONF, { title: s(o.title, 120), team: s(o.team, 120), intro: s(o.intro, 800), due: s(o.due, 80), how: (Array.isArray(o.how) ? o.how : []).slice(0, 10).map(t => s(t, 300)), items });
+    writeJson(CONF, { title: s(o.title, 120), team: s(o.team, 120), intro: s(o.intro, 800), due: s(o.due, 80), how: (Array.isArray(o.how) ? o.how : []).slice(0, 10).map(t => s(t, 300)), news: (Array.isArray(o.news) ? o.news : []).slice(0, 8).map(t => s(t, 300)), items });
     return json(res, 200, { ok: true, items: items.length }); }
   if (a === 'list' && M === 'GET') { const c = conf(); const slot = id => (c.items.find(i => i.id === id) || {}).slot || '';
     return json(res, 200, { items: c.items.map(i => ({ id: i.id, slot: i.slot, title: i.title, kind: i.kind })), files: ups.filter(x => x.done).map(x => ({ ...pub(x), slot: slot(x.item), ext: x.ext })), waiting: ups.filter(x => !x.done).map(pub) }); }
