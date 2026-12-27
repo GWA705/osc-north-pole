@@ -30,7 +30,7 @@ function elfText(){ const L = elfList(); if (!L.length) return null; let t = 'OP
   return Buffer.from(t, 'utf8'); }
 const save = () => writeJson(DB, items);
 const info = () => readJson(INFO, { awards: [], cast: [], tagline: '' });
-const pub = m => ({ phone: !!m.phone, id: m.id, kind: m.kind, w: m.w, h: m.h, caption: m.caption, taken: m.taken, added: m.added, size: m.size, ext: m.ext, thumb: !!m.thumb, file: !!m.file });
+const pub = m => ({ phone: !!m.phone, deco: !!m.deco, id: m.id, kind: m.kind, w: m.w, h: m.h, caption: m.caption, taken: m.taken, added: m.added, size: m.size, ext: m.ext, thumb: !!m.thumb, file: !!m.file });
 const ordered = () => items.filter(m => m.file).sort((a, b) => (a.taken || 0) - (b.taken || 0) || (a.added || 0) - (b.added || 0));
 const space = () => { try { const s = fs.statfsSync(ROOT.dir); return { free: s.bavail * s.bsize, total: s.blocks * s.bsize }; } catch (e) { return { free: 0, total: 0 }; } };
 // What is using the server disk: the album, the show (photos, videos, voices) and the Voice Booth takes.
@@ -167,7 +167,7 @@ function addPhone(buf, team, cap){
     caption: ((cap || 'Tonight’s recreation') + (team ? ' · ' + team : '')).replace(/[\u0000-\u001f]/g, ' ').slice(0, 140), name: !cap ? 'phone-photo.jpg' : /^Elf selfie/.test(cap) ? 'elf-selfie.jpg' : 'makeover.jpg', phone: true };
   items.push(it); save(); diskCache = null; return pub(it);
 }
-function clearPhone(){ const gone = items.filter(m => m.phone); items = items.filter(m => !m.phone); save(); diskCache = null;
+function clearPhone(){ const gone = items.filter(m => m.phone || m.deco); items = items.filter(m => !m.phone && !m.deco); save(); diskCache = null;
   for (const m of gone) for (const f of [m.file, m.thumb]) if (f) fs.rm(path.join(FILES, f), { force: true }, () => {}); return gone.length; }
 const u_dl = req => /[?&]dl=1(?:&|$)/.test(req.url);
 function readBuf(req, cap){ return new Promise((ok, no) => { const B = []; let n = 0; req.on('data', d => { n += d.length; if (n > cap) { no(new Error('too big')); req.destroy(); } else B.push(d); }); req.on('end', () => ok(Buffer.concat(B))); req.on('error', no); }); }

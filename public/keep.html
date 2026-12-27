@@ -227,13 +227,13 @@ function render(){ renderElves();
     ${thumbUrl(m) ? `<img loading="lazy" alt="" src="${thumbUrl(m)}">` : '<span class="ph" aria-hidden="true">▶</span>'}
     ${EDIT && m.phone ? '<span class="pbadge">📱 Phone</span>' : ''}${m.kind === 'video' ? '<span class="play">▶ Video</span>' : ''}${m.caption ? `<span class="cap">${esc(m.caption)}</span>` : ''}</button>`).join('');
 }
-function phoneNote(){ if (!EDIT) return; const n = items.filter(m => m.phone).length; $('phonebox').hidden = !n;
-  $('phonetxt').textContent = `📱 ${n} photo${n === 1 ? '' : 's'} sent from phones in Round 2 (marked “Phone”). Tested before the show? Clear them here. On the night, they save here by themselves.`;
+function phoneNote(){ if (!EDIT) return; const n = items.filter(m => m.phone || m.deco).length; $('phonebox').hidden = !n;
+  $('phonetxt').textContent = `📱 ${n} photo${n === 1 ? '' : 's'} sent from phones (game photos, selfies and decorated copies). Tested before the show? Clear them here to start fresh. On the night, they save here by themselves.`;
   const b = $('phoneclear'); b.dataset.sure = ''; b.textContent = 'Delete all phone photos'; }
-$('phoneclear').addEventListener('click', async () => { const b = $('phoneclear'); const n = items.filter(m => m.phone).length; if (!n) return;
+$('phoneclear').addEventListener('click', async () => { const b = $('phoneclear'); const n = items.filter(m => m.phone || m.deco).length; if (!n) return;
   if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = `Tap again to delete ${n} phone photo${n === 1 ? '' : 's'}`; return; }
   try { const r = await fetch('phone-clear', {method: 'POST'}); if (!r.ok) throw 0; const d = await r.json();
-    items = items.filter(m => !m.phone); render(); await refresh(); status(`Deleted ${d.deleted} phone photo${d.deleted === 1 ? '' : 's'}.`); } catch (x) { status('The phone photos could not be deleted. Try again.'); } });
+    items = items.filter(m => !m.phone && !m.deco); render(); await refresh(); status(`Deleted ${d.deleted} phone photo${d.deleted === 1 ? '' : 's'}.`); } catch (x) { status('The phone photos could not be deleted. Try again.'); } });
 $('grid').addEventListener('click', e => { const t = e.target.closest('.tile'); if (t) openLb(+t.dataset.i); });
 
 async function refresh(){
