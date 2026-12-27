@@ -94,6 +94,21 @@ footer p{margin:4px 0}
 #lb .hint{flex:1 1 100%;text-align:center;color:var(--soft);font-size:13px;font-weight:800;margin:0}
 .sleigh{animation:fly 26s linear infinite}
 @keyframes fly{from{transform:translateX(-420px)}to{transform:translateX(1720px)}}
+#dk{position:fixed;inset:0;z-index:60;background:#050820;overflow:auto;padding:calc(10px + env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+#dk .in{max-width:760px;margin:0 auto;display:grid;gap:12px}
+#dk .top{display:flex;justify-content:space-between;align-items:center;gap:10px}#dk h2{font-size:26px;color:var(--gold)}
+#mked{position:relative;width:100%;line-height:0;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;border-radius:10px;overflow:hidden;background:#000}
+#mked img{max-width:none}#mked .mkbase{width:100%;height:auto;display:block}#mked .mkfr{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#mked .stk{position:absolute;height:auto;cursor:grab;touch-action:none;-webkit-user-drag:none}#mked .stk.sel{filter:drop-shadow(0 0 3px #ffcc4d) drop-shadow(0 0 3px #ffcc4d)}
+.mkctl{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}.mkctl button{all:unset;cursor:pointer;background:var(--gold);color:#241800;border-radius:12px;padding:10px 0;font-size:20px;text-align:center}
+.mkpal{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px}.mkpal button{all:unset;box-sizing:border-box;cursor:pointer;background:rgba(255,255,255,.92);border-radius:12px;height:60px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.mkpal img{display:block;max-width:82%;max-height:46px;width:auto;height:auto}
+.mkfrs{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center}.mkfrs span{color:var(--soft)}
+.mkfrs button{all:unset;cursor:pointer;padding:8px 12px;border-radius:99px;background:rgba(255,255,255,.1)}.mkfrs button.sel{background:var(--gold);color:#241800}
+#dk .acts{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}#dk .note{text-align:center;color:var(--soft);font-weight:800;margin:0;min-height:1.4em}
+.showdl{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:16px}
+.decotip{margin:0 0 14px;color:var(--soft);font-weight:800}.decotip b{color:var(--gold)}
+.showdl p{margin:0;flex:1 1 260px;color:var(--soft)}.showdl b{color:var(--ink)}.showdl a{text-decoration:none}
 </style>
 
 </head><body>
@@ -134,6 +149,8 @@ footer p{margin:4px 0}
   <section id="album"><div class="wrap">
     <section id="elves" hidden><div class="head"><h2>🧝 Tonight's Elf Agents</h2><a class="btn" href="elves.txt" download>⬇ Save the elf names</a></div><div id="elflist" class="elflist"></div></section>
     <div class="head"><h2>Photos and videos from the night</h2><span id="count"></span><a class="btn" id="getall" hidden href="all.zip" download>⬇ Download everything</a></div>
+    <div class="showdl"><p><b>💾 The whole show</b>, to keep: the show with Gary’s voice, plus every photo and video from tonight, in one zip. Unzip it, then open the show in Chrome. (It’s a big file: best on a computer, over Wi-Fi.)</p><a class="btn gold" href="show.zip" download>⬇ Download the show</a></div>
+    <p class="decotip">🎨 Tap any photo, then <b>Decorate</b> to add hats, antlers and frames, and save it or add it to the album.</p>
     <div class="tools" id="tools" hidden>
       <p>Only you see this bar. Add photos and videos from the night (photos, and videos up to 400 MB each). Everyone with the family link sees them straight away.</p>
       <label class="btn gold" for="files">＋ Add photos and videos</label>
@@ -167,6 +184,7 @@ footer p{margin:4px 0}
   <div class="track" id="track"></div>
   <div class="foot" id="lbfoot"></div>
 </div>
+<div id="dk" hidden role="dialog" aria-modal="true" aria-label="Decorate a photo"><div class="in" id="dkin"></div></div>
 <button type="button" class="btn nav p" id="prev" hidden aria-label="Previous">‹</button>
 <button type="button" class="btn nav n" id="next" hidden aria-label="Next">›</button>
 
@@ -301,6 +319,7 @@ function foot(){
   $('lbfoot').innerHTML = `<div class="capt">${esc(m.caption || '')}</div>
     ${EDIT ? `<input id="capin" maxlength="140" placeholder="Add a caption (everyone sees it)" value="${esc(m.caption || '')}">` : ''}
     <a class="btn gold" id="save" href="${fileUrl(m)}?dl=1" download>⬇ Save a copy</a>
+    ${m.kind !== 'video' ? '<button type="button" class="btn" id="deco">🎨 Decorate</button>' : ''}
     ${EDIT ? `<button type="button" class="btn red" id="del">Delete</button>` : ''}
     ${iOS && m.kind !== 'video' ? '<p class="hint">Tip: press and hold the photo to save it to Photos.</p>' : ''}`;
 }
@@ -320,6 +339,83 @@ $('lbfoot').addEventListener('click', async e => { const b = e.target.closest('b
     items = items.filter(x => x !== m); render(); if (!items.length) closeLb(); else { lbIndex = Math.max(0, Math.min(lbIndex, items.length - 1)); buildLb();
       requestAnimationFrame(() => $('track').children[lbIndex] && $('track').children[lbIndex].scrollIntoView({block: 'nearest', inline: 'center'})); }
     refresh(); } catch (x) { status('That could not be deleted.'); } });
+const STK = {
+  antlers:{l:'Antlers', w:.42, vb:[200,120], s:`<g fill="none" stroke="#8a5a2b" stroke-width="13" stroke-linecap="round"><path d="M78 116 C66 80 48 58 26 18 M50 66 C34 62 20 58 10 44 M62 86 C46 88 30 96 22 108 M36 40 C38 26 44 14 52 6"/><path d="M122 116 C134 80 152 58 174 18 M150 66 C166 62 180 58 190 44 M138 86 C154 88 170 96 178 108 M164 40 C162 26 156 14 148 6"/></g>`},
+  elfhat:{l:'Elf hat', w:.34, vb:[170,104], s:`<g transform="translate(-28 24)"><path d="M40 64 Q52 4 124 -12 Q160 -16 176 14 Q146 8 132 26 Q154 44 160 64Z" fill="#1f9e4f"/><rect x="36" y="54" width="128" height="20" rx="10" fill="#fff"/><circle cx="177" cy="16" r="11" fill="#fff"/></g>`},
+  santahat:{l:'Santa hat', w:.34, vb:[200,140], s:`<path d="M28 112 C34 46 82 10 134 16 C168 22 188 54 180 96 C172 76 160 64 146 60 C150 80 158 98 166 112Z" fill="#d62839"/><rect x="18" y="100" width="156" height="30" rx="15" fill="#fff"/><circle cx="176" cy="100" r="16" fill="#fff"/>`},
+  nose:{l:'Red nose', w:.08, vb:[100,100], s:`<circle cx="50" cy="50" r="44" fill="#e0283a"/><circle cx="36" cy="34" r="12" fill="#fff" opacity=".6"/>`},
+  beard:{l:'Beard', w:.28, vb:[200,180], s:`<path d="M14 28 Q14 128 100 176 Q186 128 186 28 Q160 72 100 72 Q40 72 14 28Z" fill="#fff" stroke="#d9dde3" stroke-width="4"/><path d="M100 50 Q70 30 40 46 Q56 70 100 58 Q144 70 160 46 Q130 30 100 50Z" fill="#fff" stroke="#d9dde3" stroke-width="4"/>`},
+  elfshirt:{l:'Elf shirt', w:.4, vb:[200,180], s:`<path d="M44 26 L156 26 L196 76 L170 96 L158 74 L158 176 L42 176 L42 74 L30 96 L4 76Z" fill="#1f9e4f"/><polygon points="58,26 72,54 86,30 100,58 114,30 128,54 142,26" fill="#d62839"/><rect x="42" y="132" width="116" height="18" fill="#3a2a1a"/><rect x="88" y="128" width="24" height="26" fill="none" stroke="#ffcc4d" stroke-width="5"/>`},
+  sweater:{l:'Xmas sweater', w:.4, vb:[200,180], s:`<path d="M44 26 L156 26 L196 76 L170 96 L158 74 L158 176 L42 176 L42 74 L30 96 L4 76Z" fill="#c0283a"/><path d="M42 92 L56 106 L70 92 L84 106 L98 92 L112 106 L126 92 L140 106 L158 90 L158 112 L42 112Z" fill="#fff"/><g fill="#fff"><circle cx="70" cy="140" r="6"/><circle cx="100" cy="150" r="6"/><circle cx="130" cy="140" r="6"/><circle cx="85" cy="58" r="5"/><circle cx="115" cy="58" r="5"/></g><path d="M100 34 L88 62 L112 62Z" fill="#1f9e4f"/><rect x="44" y="164" width="112" height="12" fill="#1f9e4f"/>`},
+  tree:{l:'Tree', w:.26, vb:[160,200], s:`<rect x="70" y="168" width="20" height="28" fill="#7a4a24"/><polygon points="80,26 20,110 140,110" fill="#1f9e4f"/><polygon points="80,60 8,170 152,170" fill="#17803f"/><polygon points="80,8 86,22 101,22 89,31 93,45 80,37 67,45 71,31 59,22 74,22" fill="#ffcc4d"/><g><circle cx="60" cy="96" r="7" fill="#d62839"/><circle cx="102" cy="88" r="7" fill="#3a6fd8"/><circle cx="48" cy="150" r="8" fill="#ffcc4d"/><circle cx="92" cy="136" r="8" fill="#d62839"/><circle cx="122" cy="156" r="7" fill="#fff"/></g>`},
+  present:{l:'Present', w:.2, vb:[160,160], s:`<rect x="16" y="62" width="128" height="94" rx="6" fill="#d62839"/><rect x="8" y="44" width="144" height="28" rx="6" fill="#e8455a"/><rect x="70" y="44" width="20" height="112" fill="#ffcc4d"/><path d="M80 44 C50 4 18 26 46 44Z M80 44 C110 4 142 26 114 44Z" fill="#ffcc4d" stroke="#e0a800" stroke-width="3"/>`},
+  present2:{l:'Present', w:.18, vb:[160,160], s:`<rect x="16" y="62" width="128" height="94" rx="6" fill="#3a6fd8"/><rect x="8" y="44" width="144" height="28" rx="6" fill="#5b8be6"/><rect x="70" y="44" width="20" height="112" fill="#fff"/><rect x="16" y="98" width="128" height="16" fill="#fff"/><path d="M80 44 C50 4 18 26 46 44Z M80 44 C110 4 142 26 114 44Z" fill="#fff" stroke="#d9dde3" stroke-width="3"/>`},
+  star:{l:'Star', w:.14, vb:[100,100], s:`<polygon points="50,4 62,36 96,37 69,58 79,92 50,72 21,92 31,58 4,37 38,36" fill="#ffcc4d" stroke="#e0a800" stroke-width="3"/>`},
+  cane:{l:'Candy cane', w:.12, vb:[100,200], s:`<path d="M34 190 L34 62 A28 28 0 0 1 90 62 L90 76" fill="none" stroke="#fff" stroke-width="24" stroke-linecap="round"/><path d="M34 190 L34 62 A28 28 0 0 1 90 62 L90 76" fill="none" stroke="#d62839" stroke-width="24" stroke-dasharray="14 14"/>`},
+  hoho:{l:'HO HO HO!', w:.3, vb:[220,120], s:`<path d="M20 10 H200 A14 14 0 0 1 214 24 V76 A14 14 0 0 1 200 90 H70 L40 116 L46 90 H20 A14 14 0 0 1 6 76 V24 A14 14 0 0 1 20 10Z" fill="#fff" stroke="#1d2a5a" stroke-width="5"/><text x="110" y="64" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="900" font-size="34" fill="#d62839">HO HO HO!</text>`}
+};
+const STK_ORDER = ['elfhat','santahat','antlers','nose','beard','elfshirt','sweater','tree','present','present2','star','cane','hoho'];
+const stkSrc = k => { const d = STK[k]; return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${d.vb[0] * 2}" height="${d.vb[1] * 2}" viewBox="0 0 ${d.vb[0]} ${d.vb[1]}">${d.s}</svg>`); };
+const FRAMES = [['none','No frame'],['cane','Candy cane'],['snow','Snowy'],['banner','Banner']];
+function frameSVG(k, W, H, team){
+  if (!k || k === 'none') return '';
+  const m = Math.min(W, H); let b = '';
+  if (k === 'cane') { const s = m * .045; b = `<rect x="${s/2}" y="${s/2}" width="${W - s}" height="${H - s}" fill="none" stroke="#fff" stroke-width="${s}"/><rect x="${s/2}" y="${s/2}" width="${W - s}" height="${H - s}" fill="none" stroke="#d62839" stroke-width="${s}" stroke-dasharray="${s * 1.3} ${s * 1.3}"/>`; }
+  if (k === 'snow') { let r = 7; const rnd = () => (r = r * 16807 % 2147483647) / 2147483647; let d = '';
+    for (let i = 0; i < 70; i++) { const e = Math.floor(rnd() * 4), t = rnd(); const x = e === 0 ? rnd() * W * .1 : e === 1 ? W - rnd() * W * .1 : t * W, y = e === 2 ? rnd() * H * .1 : e === 3 ? H * .78 + rnd() * H * .1 : t * H; d += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(m * (.004 + rnd() * .01)).toFixed(1)}"/>`; }
+    let p = `M0 ${H} L0 ${H * .9}`; for (let x = 0; x <= W; x += W / 8) p += ` Q${x + W / 16} ${H * (.86 + (x / W * 7 % 2 ? .02 : -.01))} ${x + W / 8} ${H * .9}`; p += ` L${W} ${H}Z`;
+    b = `<g fill="#fff" opacity=".9">${d}</g><path d="${p}" fill="#fff"/>`; }
+  if (k === 'banner') { const h = H * .14; b = `<rect x="0" y="${H - h}" width="${W}" height="${h}" fill="#1f9e4f"/><rect x="0" y="${H - h}" width="${W}" height="${h * .08}" fill="#ffcc4d"/><text x="${W / 2}" y="${H - h * .42}" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="900" font-size="${h * .36}" fill="#fff">MERRY CHRISTMAS</text><text x="${W / 2}" y="${H - h * .12}" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="${h * .2}" fill="#ffcc4d">Operation Save Christmas · 2026</text>`; }
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${b}</svg>`;
+}
+
+// ---------- decorate any photo: stickers + frames, save to your phone or add to the family album ----------
+let DK = null, dkDrag = null;
+const dkLoad = src => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = src; });
+async function dkOpen(m){ try { const im = await dkLoad(fileUrl(m)); const k = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight)); const c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+    DK = {img: c.toDataURL('image/jpeg', .9), W: c.width, H: c.height, st: [], sel: null, fr: 'none', note: '', busy: false}; $('dk').hidden = false; dkDraw(); }
+  catch (x) { status('That photo could not be opened for decorating.'); } }
+function dkDraw(){ if (!DK) return; const s = DK.sel != null ? DK.st[DK.sel] : null;
+  $('dkin').innerHTML = `<div class="top"><h2>🎨 Decorate</h2><button type="button" class="btn" data-dk="close">Close ✕</button></div>
+    <div id="mked"><img class="mkbase" src="${DK.img}" alt="The photo" draggable="false">${DK.fr !== 'none' ? `<img class="mkfr" alt="" draggable="false" src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(frameSVG(DK.fr, DK.W, DK.H))}">` : ''}
+      ${DK.st.map((t, i) => `<img class="stk${DK.sel === i ? ' sel' : ''}" data-i="${i}" alt="${esc(STK[t.k].l)}" draggable="false" src="${stkSrc(t.k)}" style="left:${t.x * 100}%;top:${t.y * 100}%;width:${t.w * 100}%;transform:translate(-50%,-50%) rotate(${t.r}deg) scaleX(${t.f ? -1 : 1})">`).join('')}</div>
+    ${s ? `<div class="mkctl"><button type="button" data-mkc="sm" aria-label="Smaller">➖</button><button type="button" data-mkc="lg" aria-label="Bigger">➕</button><button type="button" data-mkc="rl" aria-label="Tilt left">↺</button><button type="button" data-mkc="rr" aria-label="Tilt right">↻</button><button type="button" data-mkc="fl" aria-label="Flip">⇋</button><button type="button" data-mkc="del" aria-label="Remove">🗑</button><button type="button" data-mkc="ok" aria-label="Done">✔</button></div>` : '<p class="note">👆 Tap a sticker below, then drag it onto someone.</p>'}
+    <div class="mkpal">${STK_ORDER.map(k => `<button type="button" data-stk="${k}" aria-label="Add ${esc(STK[k].l)}"><img src="${stkSrc(k)}" alt=""></button>`).join('')}</div>
+    <div class="mkfrs"><span>Frame:</span>${FRAMES.map(([k, l]) => `<button type="button" data-mkf="${k}" class="${DK.fr === k ? 'sel' : ''}">${l}</button>`).join('')}</div>
+    <div class="acts"><button type="button" class="btn gold" data-dk="save"${DK.busy ? ' disabled' : ''}>⬇ Save to my phone</button><button type="button" class="btn" data-dk="album"${DK.busy ? ' disabled' : ''}>＋ Add to the family album</button></div>
+    <p class="note" role="status">${esc(DK.note)}</p>`; }
+async function dkCompose(){ const c = document.createElement('canvas'); c.width = DK.W; c.height = DK.H; const g = c.getContext('2d');
+  g.drawImage(await dkLoad(DK.img), 0, 0, DK.W, DK.H);
+  for (const t of DK.st) { const d = STK[t.k], im = await dkLoad(stkSrc(t.k)); const w = t.w * DK.W, h = w * d.vb[1] / d.vb[0];
+    g.save(); g.translate(t.x * DK.W, t.y * DK.H); g.rotate(t.r * Math.PI / 180); if (t.f) g.scale(-1, 1); g.drawImage(im, -w / 2, -h / 2, w, h); g.restore(); }
+  const fs = frameSVG(DK.fr, DK.W, DK.H); if (fs) g.drawImage(await dkLoad('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(fs)), 0, 0, DK.W, DK.H);
+  return new Promise(ok => c.toBlob(ok, 'image/jpeg', .88)); }
+$('dk').addEventListener('click', async e => { const b = e.target.closest('button'); if (!b || !DK) return;
+  if (b.dataset.dk === 'close') { $('dk').hidden = true; DK = null; return; }
+  if (b.dataset.stk) { const d = STK[b.dataset.stk]; DK.st.push({k: b.dataset.stk, x: .3 + Math.random() * .4, y: .3 + Math.random() * .3, w: d.w, r: 0, f: 0}); DK.sel = DK.st.length - 1; DK.note = ''; dkDraw(); return; }
+  if (b.dataset.mkf) { DK.fr = b.dataset.mkf; dkDraw(); return; }
+  if (b.dataset.mkc && DK.sel != null) { const t = DK.st[DK.sel], c = b.dataset.mkc;
+    if (c === 'sm') t.w = Math.max(.04, t.w / 1.2); if (c === 'lg') t.w = Math.min(1.2, t.w * 1.2); if (c === 'rl') t.r -= 12; if (c === 'rr') t.r += 12; if (c === 'fl') t.f = t.f ? 0 : 1;
+    if (c === 'del') DK.st.splice(DK.sel, 1); if (c === 'del' || c === 'ok') DK.sel = null; dkDraw(); return; }
+  if (b.dataset.dk === 'save' || b.dataset.dk === 'album') { DK.sel = null; DK.busy = true; DK.note = b.dataset.dk === 'save' ? 'Getting it ready…' : 'Adding it to the album…'; dkDraw();
+    try { const blob = await dkCompose(); if (!blob) throw 0;
+      if (b.dataset.dk === 'save') { const f = new File([blob], 'Christmas-2026-decorated.jpg', {type: 'image/jpeg'});
+        if (iOS && navigator.canShare && navigator.canShare({files: [f]})) { try { await navigator.share({files: [f]}); } catch (x) {} }
+        else { const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }
+        DK.note = '✅ Saved. Decorate another, or close.'; }
+      else { const r = await fetch('deco', {method: 'PUT', headers: {'content-type': 'image/jpeg'}, body: blob}); if (!r.ok) throw 0; const j = await r.json(); if (j.item) { items.push(j.item); render(); }
+        DK.note = '✅ It’s in the family album for everyone!'; } }
+    catch (x) { DK.note = 'That didn’t work. Please try again.'; }
+    DK.busy = false; dkDraw(); } });
+$('dk').addEventListener('pointerdown', e => { const s = e.target.closest && e.target.closest('#mked .stk'); if (!s || !DK) return; e.preventDefault();
+  const r = $('mked').getBoundingClientRect(), i = +s.dataset.i, t = DK.st[i]; dkDrag = {i, s, r, dx: e.clientX - (r.left + t.x * r.width), dy: e.clientY - (r.top + t.y * r.height), x0: e.clientX, y0: e.clientY, moved: false, id: e.pointerId};
+  try { s.setPointerCapture(e.pointerId); } catch (x) {} });
+document.addEventListener('pointermove', e => { if (!dkDrag || e.pointerId !== dkDrag.id) return; e.preventDefault(); const d = dkDrag, t = DK.st[d.i];
+  if (Math.abs(e.clientX - d.x0) + Math.abs(e.clientY - d.y0) > 6) d.moved = true;
+  t.x = Math.max(0, Math.min(1, (e.clientX - d.dx - d.r.left) / d.r.width)); t.y = Math.max(0, Math.min(1, (e.clientY - d.dy - d.r.top) / d.r.height)); d.s.style.left = t.x * 100 + '%'; d.s.style.top = t.y * 100 + '%'; }, {passive: false});
+const dkUp = e => { if (!dkDrag || e.pointerId !== dkDrag.id) return; const d = dkDrag; dkDrag = null; DK.sel = d.moved ? d.i : (DK.sel === d.i ? null : d.i); dkDraw(); };
+document.addEventListener('pointerup', dkUp); document.addEventListener('pointercancel', dkUp);
+$('lbfoot').addEventListener('click', e => { const b = e.target.closest('button'); if (b && b.id === 'deco' && items[lbIndex]) { closeLb(); dkOpen(items[lbIndex]); } });
 render(); if (EDIT) refresh();
 }
 

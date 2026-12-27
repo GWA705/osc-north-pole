@@ -23,7 +23,7 @@ module.exports = function makeBackup({ SHOW, VS, REC, DROP, KEEP, PHOTOS, dataDi
 
   // The no-internet show: the show page with the voices built in (the voice effects need them inside the file), and
   // the photos and videos beside it in show-media/ (so the file stays small enough for Chrome however big the videos).
-  function showPart(dir, withHtml){
+  function showPart(dir, withHtml, family){
     const B = SHOW.backup(), out = [], hs = stat(B.html); if (!hs) return { entries: out, missing: true };
     const media = {}, voices = {}, names = new Set();
     for (const [id, m] of Object.entries(B.view.media || {})) {
@@ -38,7 +38,10 @@ module.exports = function makeBackup({ SHOW, VS, REC, DROP, KEEP, PHOTOS, dataDi
       voices[id] = { m, abs, type: B.type(String(m.file).split('.').pop()) }; voiceBytes += s.size;
     }
     const build = () => { // only made when the zip is actually downloaded (reads every voice file)
-      const src = fs.readFileSync(B.html, 'utf8'), at = src.indexOf('<script id="osc-main">'); if (at < 0) throw new Error('show page has no osc-main');
+      let src = fs.readFileSync(B.html, 'utf8');
+      if (family) src = src.replace(/(const PHONE_CFG = \{"url": "[^"]*", "key": ")[^"]*"/, '$1"'); // the family copy can't run the phone game
+      if (family && /const PHONE_CFG = \{[^\n]*?"key": "[^"]+"/.test(src)) throw new Error('show key not removed');
+      const at = src.indexOf('<script id="osc-main">'); if (at < 0) throw new Error('show page has no osc-main');
       const parts = ['<script id="osc-offline">window.__OSC_OFFLINE={"made":', J(new Date().toISOString()), ',"folder":true,"cfg":', J(B.view.cfg || {}), ',"media":', J(media), ',"voices":{'];
       let first = true;
       for (const [id, v] of Object.entries(voices)) { const meta = { ...v.m }; delete meta.src; delete meta.asset; meta.dataUrl = 'data:' + v.type + ';base64,' + fs.readFileSync(v.abs).toString('base64'); parts.push((first ? '' : ',') + J(id) + ':' + J(meta)); first = false; }
@@ -50,6 +53,19 @@ module.exports = function makeBackup({ SHOW, VS, REC, DROP, KEEP, PHOTOS, dataDi
   }
 
   function entries(part, now){
+    if (part === 'family') { // the family's copy, from the Take tonight home page: the show and the album, nothing private
+      const top = 'Operation-Save-Christmas-2026', E = [];
+      const S = showPart(`${top}/The show`, true, true); E.push(...S.entries);
+      let keep = 0;
+      for (const m of KEEP.files()) { const s = stat(m.abs); if (!s) continue; const n = String(++keep).padStart(3, '0');
+        E.push({ name: `${top}/Photos and videos/${n}-${clean(m.caption, 50) || (m.kind === 'video' ? 'video' : 'photo')}.${m.ext}`, abs: m.abs, size: s.size, mtime: s.mtime }); }
+      E.push(buf(`${top}/READ ME FIRST.txt`, ['Operation Save Christmas, 2026', '', 'FIRST: unzip it. On Windows right-click the zip and choose "Extract All". On a Mac double-click it.', '',
+        'The show: open the "The show" folder and double-click Operation-Save-Christmas.html (Chrome works best).',
+        `   Press Start the show, then the arrow keys or Next to step through it. ${S.voices || 0} voice lines are built in;`,
+        `   the ${S.media || 0} photos and videos are in show-media. Keep the file and that folder together.`, '',
+        `Photos and videos: ${keep} from the night, in album order.`, '', 'Merry Christmas!'].join('\r\n'), now));
+      return { top, E, counts: { show: S, keep } };
+    }
     const top = `North-Pole-backup-${day(now)}`, E = [], counts = {};
     const S = showPart(`${top}/1 The show (no internet)`, true); E.push(...S.entries); counts.show = S;
     if (part === 'show') { E.push(readme(top, 'show', S)); return { top, E, counts }; }
@@ -188,9 +204,10 @@ module.exports = function makeBackup({ SHOW, VS, REC, DROP, KEEP, PHOTOS, dataDi
     } catch (e) { console.error('backup summary', e); return null; }
   }
 
+  function family(req, res){ return send(req, res, 'family', top => `${top}.zip`, true); }
   function handle(req, res, u){
     const part = u.searchParams.get('part') === 'show' ? 'show' : 'full';
     return send(req, res, part, top => part === 'show' ? `Operation-Save-Christmas-show-for-USB-${top.slice(-10)}.zip` : `${top}.zip`, u.searchParams.get('check') === '1'); // check=1: a test download that does not count as a backup
   }
-  return { handle, summary };
+  return { handle, family, summary };
 };

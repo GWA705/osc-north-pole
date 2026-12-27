@@ -119,6 +119,13 @@ async function handle(req, res, sub, editor, base){
     const n = ordered().indexOf(m) + 1;
     return serveFile(req, res, path.join(FILES, m.file), TYPES[m.ext] || 'application/octet-stream', u_dl(req) ? `Christmas-2026-${String(n).padStart(3, '0')}.${m.ext}` : '');
   }
+  if (a === 'deco' && !b && req.method === 'PUT') { // anyone with the family link: a decorated copy of an album photo
+    if ((+req.headers['content-length'] || 0) > 6 * 1048576) return json(res, 413, { error: 'too big' });
+    if (items.filter(x => x.deco).length >= 300) return json(res, 507, { error: 'full' });
+    let buf; try { buf = await readBuf(req, 6 * 1048576); } catch (e) { return json(res, 413, { error: 'too big' }); }
+    const it = addPhone(buf, '', 'Decorated'); if (!it) return json(res, 400, { error: 'not a photo' });
+    const m2 = items.find(x => x.id === it.id); if (m2) { m2.phone = false; m2.deco = true; m2.name = 'decorated.jpg'; m2.caption = 'Decorated 🎨'; save(); }
+    return json(res, 200, { ok: true, item: pub(m2 || it) }); }
   if (!editor) return json(res, 404, { error: 'not found' });
   // ---------- editor only ----------
   if (a === 'info' && req.method === 'PUT') { const body = await readBody(req, 200000); const o = JSON.parse(body);
@@ -163,6 +170,7 @@ function addPhone(buf, team, cap){
 function clearPhone(){ const gone = items.filter(m => m.phone); items = items.filter(m => !m.phone); save(); diskCache = null;
   for (const m of gone) for (const f of [m.file, m.thumb]) if (f) fs.rm(path.join(FILES, f), { force: true }, () => {}); return gone.length; }
 const u_dl = req => /[?&]dl=1(?:&|$)/.test(req.url);
+function readBuf(req, cap){ return new Promise((ok, no) => { const B = []; let n = 0; req.on('data', d => { n += d.length; if (n > cap) { no(new Error('too big')); req.destroy(); } else B.push(d); }); req.on('end', () => ok(Buffer.concat(B))); req.on('error', no); }); }
 function readBody(req, cap){ return new Promise((ok, no) => { let s = ''; req.setEncoding('utf8'); req.on('data', d => { s += d; if (s.length > cap) { no(new Error('too big')); req.destroy(); } }); req.on('end', () => ok(s)); req.on('error', no); }); }
 
 // For the backup: the album in its order, and the page text.
