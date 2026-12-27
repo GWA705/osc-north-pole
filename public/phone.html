@@ -27,6 +27,9 @@ button,input,label.btn{font:inherit}
 .btn[disabled]{opacity:.5}
 input{width:100%;padding:16px;border-radius:14px;border:2px solid var(--line);background:#0b1036;color:#fff;font:800 22px Nunito,sans-serif;text-align:center}
 input.code{letter-spacing:.3em;text-transform:uppercase;font:400 34px "Lilita One",sans-serif}
+.step{display:flex;align-items:center;gap:10px;width:100%;font:400 22px "Lilita One",sans-serif;text-align:left;margin:16px 0 8px}.step b{width:34px;height:34px;border-radius:50%;background:#ffcc4d;color:#241800;display:grid;place-items:center;flex:none;font:400 20px "Lilita One",sans-serif}.step.dim{opacity:.4}.step.done b{background:#3ecf8e}
+.names{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%}.nmb{all:unset;box-sizing:border-box;text-align:center;padding:13px 4px;border-radius:14px;background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 2px rgba(255,255,255,.18);font:800 17px Nunito,sans-serif;cursor:pointer;overflow-wrap:anywhere}
+.nmb.sel{background:#ffcc4d;color:#241800;box-shadow:none}.nmb[disabled]{opacity:.32;cursor:default}.nmb i{display:block;font:700 11px Nunito,sans-serif;font-style:normal}.nmb.other{grid-column:1/-1;font-size:15px}.nmhint{font-size:14px;opacity:.75;margin:6px 0 0}.names+input{margin-top:10px}
 .teams{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%}
 .pick{all:unset;box-sizing:border-box;border-radius:18px;padding:12px 8px;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 3px var(--c);display:grid;justify-items:center;gap:6px;cursor:pointer;font:400 20px "Lilita One",sans-serif}
 .pick svg{width:64px;height:64px}
@@ -199,7 +202,8 @@ function badge(){ const b = $('badge'); if (!me.team && !TAG) { b.hidden = true;
   $('badgetxt').textContent = !connected ? 'Reconnecting…' : joined && !hostOn ? 'Waiting for Mission Control…' : TEAMS[me.team] ? `${TEAMS[me.team].n} · ${me.elf || ''}` : 'Connected'; }
 
 function onMsg(m){
-  if (m.t === 'teams') { setTeams(m.teams); hostOn = m.host; codeChecked = true; render(); }
+  if (m.t === 'teams') { setTeams(m.teams); hostOn = m.host; codeChecked = true; if (m.names) NAMES = m.names; if (Array.isArray(m.taken)) TAKEN = m.taken; render(); }
+  else if (m.t === 'taken') { TAKEN = Array.isArray(m.taken) ? m.taken : []; const f = document.activeElement; if (!(f && f.tagName === 'INPUT')) render(); }
   else if (m.t === 'badteam') { setTeams(m.teams); me.team = null; joined = false; store.set(me); joinError = 'Pick your team again.'; render(); }
   else if (m.t === 'joined') { joined = true; me.pid = m.pid; store.set(me); hostOn = m.host; badge(); render(); joinExtras(); if (me.selfie) sendj({t:'selfie', data:me.selfie, quiet:true}); }
   else if (m.t === 'selfieok') { local.sf = 'ok'; render(); }
@@ -270,8 +274,10 @@ function extrasHTML(){ const X = me.extra || [], add = local.add2;
   const rows = X.map(x => { const T = TEAMS[x.team] || {k:'kid', c:'#3a6fd8', n:''}; return `<div class="x2"><div class="x2elf">${faceOn(elf(T.k, {tunic:T.c, still:true}), x.selfie)}</div><div class="x2t"><b>${esc(x.name || 'Elf')}</b><span>${esc(x.elf)}</span><em>${esc(T.n)}</em></div>
     <label class="x2b" for="s2_${x.pid}" title="Selfie">📸</label><input id="s2_${x.pid}" data-s2="${x.pid}" type="file" accept="image/*" capture="user" hidden><button type="button" class="x2b" data-spin2="${x.pid}" title="New elf name">🎲</button><button type="button" class="x2b" data-drop2="${x.pid}" title="Remove">✕</button></div>`; }).join('');
   return `<section class="x2box">${X.length ? `<small>Also playing on this phone</small>${rows}` : ''}
-    ${add ? `<div class="x2form"><input id="nm2" maxlength="20" placeholder="Their first name" value="${esc(add.name || '')}"><div class="teams">${Object.entries(TEAMS).map(([k, T]) => `<button type="button" class="pick${add.team === k ? ' sel' : ''}" style="--c:${T.c}" data-team2="${k}">${head(T.k)}${esc(T.n)}</button>`).join('')}</div>
-      <button type="button" class="btn" id="go2"${add.team ? '' : ' disabled'}>Check them in</button><button type="button" class="link" id="cancel2">Cancel</button></div>`
+    ${add ? `<div class="x2form"><div class="step${add.team ? ' done' : ''}"><b>${add.team ? '✓' : '1'}</b>Their team</div><div class="teams">${Object.entries(TEAMS).map(([k, T]) => `<button type="button" class="pick${add.team === k ? ' sel' : ''}" style="--c:${T.c}" data-team2="${k}">${head(T.k)}${esc(T.n)}</button>`).join('')}</div>
+      <div class="step${add.team ? '' : ' dim'}"><b>2</b>Tap their name</div>${add.team ? namePicker(add.team, add.name, add.type, '2') : ''}
+      <div class="step${add.team ? '' : ' dim'}"><b>3</b>Check them in</div>
+      <button type="button" class="btn" id="go2"${add.team ? '' : ' disabled'}>${add.team && add.name && !add.type ? 'Check in ' + esc(add.name) : 'Check them in'}</button><button type="button" class="link" id="cancel2">Cancel</button></div>`
     : X.length < 6 ? `<button type="button" class="link" id="add2">➕ Check in someone without a phone</button>` : ''}</section>`; }
 // "Look at your phone!": Gary's voice + buzz + flash when the game needs this phone (sound unlocks on the first tap; iPhones can't vibrate)
 const NUDGE = { ctx: null, buf: null, last: '' };
@@ -296,6 +302,18 @@ async function makeSelfie(f){ const bmp = await createImageBitmap(f, {imageOrien
   const c = document.createElement('canvas'); c.width = S; c.height = S; c.getContext('2d').drawImage(bmp, sx, sy, side, side, 0, 0, S, S); return c.toDataURL('image/jpeg', .85); }
 let myFace = '', myFaceLocked = false, myFaceOwnHat = false; // the picture provided ahead of time for this person (from the server), shown first so they can agree to use it
 let joinError = '', local = {}, scanRes = null, pickTeam = null, codeChecked = false;
+// tap-your-name list: the show sends who is in the game (Team Kiwi gets the Wanaka names), names already joined on other phones grey out
+let NAMES = null, TAKEN = [];
+const nkey = s => String(s || '').toLowerCase().replace(/[^a-z]/g, '');
+const nameList = team => !NAMES || !team ? [] : (team === 'kiwi' ? NAMES.kiwi : NAMES.room) || [];
+function takenBy(n, team){ const mine = new Set([me.pid, ...(me.extra || []).map(x => x.pid)]); return TAKEN.some(t => !mine.has(t.pid) && !!t.kiwi === (team === 'kiwi') && nkey(t.n) === nkey(n)); }
+function namePicker(team, cur, typing, k){ const sk = n => nkey(String(n).replace(/^uncle\s+/i, '')), L = [...nameList(team)].sort((x, y) => sk(x).localeCompare(sk(y)));
+  const here = n => k === '2' && [me.name, ...(me.extra || []).map(x => x.name)].some(x => nkey(x) === nkey(n));
+  if (!L.length) return `<input id="nm${k}" maxlength="20" autocomplete="off" placeholder="First name" value="${esc(cur || '')}">`;
+  return `<div class="names">${L.map(n => { const sel = !typing && nkey(n) === nkey(cur), tk = !sel && (takenBy(n, team) || here(n));
+    return `<button type="button" class="nmb${sel ? ' sel' : ''}" data-nm${k}="${esc(n)}"${tk ? ' disabled' : ''} aria-pressed="${sel}">${esc(n)}${tk ? '<i>already in</i>' : ''}</button>`; }).join('')}
+    <button type="button" class="nmb other${typing ? ' sel' : ''}" data-nmo${k}>✏️ My name isn’t here</button></div>
+    ${typing ? `<input id="nm${k}" maxlength="20" autocomplete="off" placeholder="Type the first name" value="${esc(cur || '')}">` : ''}`; }
 function render(){
   if (TAG) return renderScan();
   if (!me.team || !joined && !me.pid) return renderJoin();
@@ -359,12 +377,18 @@ function render(){
   app.innerHTML = `<small>${esc(T.n)}</small><div class="tv" aria-hidden="true">📺</div><div class="big">Eyes on the TV!</div><p>${M === 'wait' ? 'The show is about to begin.' : 'Your phone will light up when it’s your turn.'}</p><p style="font-size:14px">You are ${esc(me.elf)}</p>${me.selfie && local.sf !== 'ok' && local.sf !== 'busy' && local.sf !== 'bad' ? '' : selfieBtn()}`;
 }
 function renderJoin(){
-  const t = pickTeam || me.team;
+  const t = pickTeam || me.team, ready = me.code && !joinError && Object.keys(TEAMS).length, nm = (me.name || '').trim();
+  if (!ready && !(me.code && Object.keys(TEAMS).length && joinError && codeChecked)) { app.innerHTML = `<small>Operation Save Christmas</small><div class="big">Join the <span>elf team!</span></div>
+    ${me.code && !joinError ? '' : `<label for="code" style="width:100%"><p style="margin-bottom:8px">Type the code on the TV</p><input id="code" class="code" maxlength="4" autocomplete="off" autocapitalize="characters" inputmode="text" value="${esc(me.code || '')}"></label>`}
+    ${!me.code || joinError ? '<button type="button" class="btn" id="chk">Next</button>' : `<p>${connected ? 'Waiting for Mission Control to open the game…' : 'Connecting…'}</p>`}
+    <div class="err" role="alert">${esc(joinError)}</div>`; return; }
   app.innerHTML = `<small>Operation Save Christmas</small><div class="big">Join the <span>elf team!</span></div>
-    ${me.code && !joinError ? '' : `<label for="code" style="width:100%"><p style="margin-bottom:8px">Code on the TV</p><input id="code" class="code" maxlength="4" autocomplete="off" autocapitalize="characters" inputmode="text" value="${esc(me.code || '')}"></label>`}
-    ${!me.code || joinError ? '<button type="button" class="btn" id="chk">Next</button>' : !Object.keys(TEAMS).length ? `<p>${connected ? 'Waiting for Mission Control to open the game…' : 'Connecting…'}</p>` : `<p>Pick your team</p><div class="teams">${Object.entries(TEAMS).map(([k, T]) => `<button type="button" class="pick${t === k ? ' sel' : ''}" style="--c:${T.c}" data-team="${k}" aria-pressed="${t === k}">${head(T.k)}${esc(T.n)}<span>${esc(T.sub)}</span></button>`).join('')}</div>`}
-    ${me.code && !joinError && Object.keys(TEAMS).length ? `<label for="nm" style="width:100%"><p style="margin-bottom:8px">Your first name (optional)</p><input id="nm" maxlength="20" autocomplete="given-name" value="${esc(me.name || '')}"></label>
-    <button type="button" class="btn" id="go"${t ? '' : ' disabled'}>Join!</button>` : ''}
+    <div class="step${t ? ' done' : ''}"><b>${t ? '✓' : '1'}</b>Pick your team</div>
+    <div class="teams">${Object.entries(TEAMS).map(([k, T]) => `<button type="button" class="pick${t === k ? ' sel' : ''}" style="--c:${T.c}" data-team="${k}" aria-pressed="${t === k}">${head(T.k)}${esc(T.n)}<span>${esc(T.sub)}</span></button>`).join('')}</div>
+    <div class="step${t ? '' : ' dim'}${t && nm && !local.typing ? ' done' : ''}"><b>${t && nm && !local.typing ? '✓' : '2'}</b>Tap your name</div>
+    ${t ? namePicker(t, me.name, local.typing, '') + '<p class="nmhint">This puts your selfie on the right elf.</p>' : '<p class="nmhint">Pick your team first.</p>'}
+    <div class="step${t && (nm || local.typing) ? '' : ' dim'}"><b>3</b>Join!</div>
+    <button type="button" class="btn" id="go"${t ? '' : ' disabled'}>${t && nm && !local.typing ? 'Join as ' + esc(nm) + '!' : 'Join!'}</button>
     <div class="err" role="alert">${esc(joinError)}</div>`;
 }
 function renderScan(){
@@ -378,18 +402,26 @@ function renderScan(){
 // ---------- input ----------
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.team) { pickTeam = b.dataset.team; const nm = $('nm'); if (nm) me.name = nm.value; renderJoin(); return; }
+  if (b.dataset.team) { const was = pickTeam || me.team; pickTeam = b.dataset.team; const nm = $('nm'); if (nm) me.name = nm.value;
+    if ((was === 'kiwi') !== (pickTeam === 'kiwi') && !local.typing) me.name = ''; joinError = ''; renderJoin(); return; }
+  if (b.dataset.nm !== undefined) { me.name = b.dataset.nm; local.typing = false; joinError = ''; renderJoin(); return; }
+  if (b.dataset.nmo !== undefined) { local.typing = true; me.name = ''; joinError = ''; renderJoin(); const i = $('nm'); if (i) i.focus(); return; }
+  if (b.dataset.nm2 !== undefined && local.add2) { local.add2.name = b.dataset.nm2; local.add2.type = false; render(); return; }
+  if (b.dataset.nmo2 !== undefined && local.add2) { local.add2.name = ''; local.add2.type = true; render(); const i = $('nm2'); if (i) i.focus(); return; }
   if (b.id === 'chk') { const cd = $('code'); me.code = (cd ? cd.value : '').toUpperCase().replace(/[^A-Z]/g, ''); if (me.code.length !== 4) { joinError = 'Type the 4-letter code from the TV.'; renderJoin(); return; }
     joinError = ''; store.set(me); sendj({t:'hello', code:me.code}); renderJoin(); return; }
-  if (b.id === 'go') { const cd = $('code'); if (cd) me.code = cd.value.toUpperCase().replace(/[^A-Z]/g, ''); me.name = (($('nm') || {}).value || '').trim().slice(0, 20); me.team = pickTeam || me.team;
+  if (b.id === 'go') { const cd = $('code'); if (cd) me.code = cd.value.toUpperCase().replace(/[^A-Z]/g, ''); { const i = $('nm'); if (i) me.name = i.value; } me.name = (me.name || '').trim().slice(0, 20); me.team = pickTeam || me.team;
+    if (me.code && Object.keys(TEAMS).length && me.team) { if (!me.name) { joinError = nameList(me.team).length ? 'Step 2: tap your name (or “My name isn’t here”).' : 'Type your first name.'; renderJoin(); return; }
+      if (!local.typing && takenBy(me.name, me.team)) { joinError = me.name + ' already joined on another phone. Tap your own name.'; renderJoin(); return; } }
+    local.typing = false;
     if (!me.code || me.code.length !== 4) { joinError = 'Type the 4-letter code from the TV.'; renderJoin(); return; }
     joinError = ''; me.elf = elfName(me.name, me.team); store.set(me); if (connected) join(); render(); return; }
   if (b.dataset.past !== undefined) { const L = (me.selfies || []).filter(x => x !== me.selfie), d = L[+b.dataset.past]; if (d && sendj({t:'selfie', data:d, reuse:true})) { me.selfie = d; me.faceOk = 0; local.sf = 'busy'; try { store.set(me); } catch (x) {} } render(); return; }
   if (b.dataset.pastface !== undefined) { me.selfie = null; me.faceOk = 1; sendj({t:'selfieclear'}); try { store.set(me); } catch (x) {} render(); return; }
   if (b.id === 'add2') { local.add2 = {name:'', team: me.team}; render(); return; }
   if (b.id === 'cancel2') { local.add2 = null; render(); return; }
-  if (b.dataset.team2) { local.add2 = {name: (($('nm2') || {}).value || ''), team: b.dataset.team2}; render(); return; }
-  if (b.id === 'go2' && local.add2) { const name = (($('nm2') || {}).value || '').trim().slice(0, 20), team = local.add2.team; if (!team) return;
+  if (b.dataset.team2) { const o = local.add2 || {}, i = $('nm2'); let name = i ? i.value : o.name || ''; if ((o.team === 'kiwi') !== (b.dataset.team2 === 'kiwi') && !o.type) name = ''; local.add2 = {name, team: b.dataset.team2, type: o.type}; render(); return; }
+  if (b.id === 'go2' && local.add2) { const i = $('nm2'), name = ((i ? i.value : local.add2.name) || '').trim().slice(0, 20), team = local.add2.team; if (!team) return; if (!name) { alert('Tap their name first.'); return; }
     const pid = newPid(), x = {pid, name, team}; x.elf = elfName(name, team, pid); (me.extra = me.extra || []).push(x); local.add2 = null; try { store.set(me); } catch (e) {}
     sendj({t:'join2', pid, team, name, elf:x.elf}); render(); return; }
   if (b.dataset.drop2) { const id = b.dataset.drop2; if (!confirm('Remove this player from this phone?')) return; me.extra = (me.extra || []).filter(x => x.pid !== id); sendj({t:'drop2', pid:id}); try { store.set(me); } catch (e) {} render(); return; }

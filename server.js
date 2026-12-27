@@ -43,6 +43,10 @@ const send = (ws, o) => { try { if (ws && ws.readyState === 1) ws.send(JSON.stri
 const clean = (s, n) => String(s || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, n);
 const KINDS = new Set(['kid', 'you', 'grandma', 'grandpa', 'dave', 'baby']);
 function cleanTeams(list){ return (Array.isArray(list) ? list : []).slice(0, 8).map(t => ({ id: String(t && t.id || '').toLowerCase().replace(/[^a-z]/g, '').slice(0, 12), n: clean(t && t.n, 24), c: /^#[0-9a-f]{6}$/i.test(t && t.c) ? t.c : '#3a6fd8', k: KINDS.has(t && t.k) ? t.k : 'kid', sub: clean(t && t.sub, 24) })).filter(t => t.id && t.n); }
+// the cast list the show sends when it connects (names live in the show, never in this code): {room:[...], kiwi:[...]}
+function cleanNames(o){ const L = a => (Array.isArray(a) ? a : []).map(x => clean(x, 20)).filter(Boolean).slice(0, 40); return o && typeof o === 'object' ? { room: L(o.room), kiwi: L(o.kiwi) } : null; }
+const takenList = () => [...game.players.values()].filter(p => p.name).map(p => ({ pid: p.pid, n: p.name, kiwi: p.team === 'kiwi' }));
+const teamsMsg = () => ({ t: 'teams', teams: game.teams, host: !!game.host, names: game.names || null, taken: takenList() });
 function roster(){ return [...game.players.values()].map(p => ({ pid: p.pid, name: p.name, team: p.team, elf: p.elf, online: !!(p.ws && p.ws.readyState === 1) })); }
 function toHost(o){ send(game.host, o); }
 // the picture provided ahead of time for this person: media "face_<first name>", or one whose meta lists the name in "aliases".
@@ -59,7 +63,7 @@ function faceFor(name){ const m = faceMeta(name); if (!m) return null;
     return 'data:' + (/\.png$/i.test(m.file) ? 'image/png' : 'image/jpeg') + ';base64,' + buf.toString('base64'); } catch (e) { return null; } }
 const faceLocked = name => { const m = faceMeta(name); return !!(m && m.lockFace); };
 function sendMyFace(ws, p){ const d = faceFor(p.name); if (d) { const m = faceMeta(p.name) || {}; send(ws, { t: 'myface', data: d, locked: faceLocked(p.name), ownHat: !!m.ownHat }); } }
-function pushRoster(){ toHost({ t: 'players', list: roster() }); }
+function pushRoster(){ toHost({ t: 'players', list: roster() }); const tk = { t: 'taken', taken: takenList() }; for (const c of wss.clients) if (c.codeOk && c.role !== 'host') send(c, tk); }
 function broadcast(o){ for (const p of game.players.values()) send(p.ws, o); }
 
 function keepErr(res, e){ console.error('keep', e.message); if (!res.headersSent) { res.writeHead(e.message === 'too big' ? 413 : 400, { 'content-type': 'application/json' }); res.end(JSON.stringify({ error: e.message })); } else res.destroy(); }
@@ -110,7 +114,7 @@ wss.on('connection', ws => {
     if (m.t === 'host') {
       if (m.key !== HOST_KEY) return send(ws, { t: 'denied' });
       if (game.host && game.host !== ws) { send(game.host, { t: 'replaced' }); try { game.host.close(); } catch (e) {} }
-      game.host = ws; ws.role = 'host'; if (m.teams) game.teams = cleanTeams(m.teams); send(ws, { t: 'hosted', code: CODE }); pushRoster(); for (const q of game.players.values()) if (q.selfie) send(ws, { t: 'selfie', pid: q.pid, team: q.team, name: q.name, elf: q.elf, data: q.selfie, quiet: true, locked: faceLocked(q.name) && !!faceFor(q.name) }); toRemotes({ t: 'rchost', on: true }); if (game.remotes.size) send(ws, { t: 'rchello' }); broadcast({ t: 'hoston', on: true }); for (const c of wss.clients) if (c.codeOk && c.role !== 'host') send(c, { t: 'teams', teams: game.teams, host: true }); return;
+      game.host = ws; ws.role = 'host'; if (m.teams) game.teams = cleanTeams(m.teams); if (m.names) game.names = cleanNames(m.names); send(ws, { t: 'hosted', code: CODE }); pushRoster(); for (const q of game.players.values()) if (q.selfie) send(ws, { t: 'selfie', pid: q.pid, team: q.team, name: q.name, elf: q.elf, data: q.selfie, quiet: true, locked: faceLocked(q.name) && !!faceFor(q.name) }); toRemotes({ t: 'rchost', on: true }); if (game.remotes.size) send(ws, { t: 'rchello' }); broadcast({ t: 'hoston', on: true }); for (const c of wss.clients) if (c.codeOk && c.role !== 'host') send(c, teamsMsg()); return;
     }
     if (ws.role === 'host') {
       if (m.t === 'mode') { game.mode = m.mode && typeof m.mode === 'object' ? m.mode : { mode: 'watch' }; broadcast({ t: 'mode', mode: game.mode }); }
@@ -132,7 +136,7 @@ wss.on('connection', ws => {
     // ---------- phones ----------
     if (m.t === 'hello') { // a phone checks the code before it is shown the teams
       if (String(m.code || '').toUpperCase() !== CODE) return send(ws, { t: 'badcode' });
-      ws.codeOk = true; return send(ws, { t: 'teams', teams: game.teams, host: !!game.host });
+      ws.codeOk = true; return send(ws, teamsMsg());
     }
     if (m.t === 'join') {
       if (String(m.code || '').toUpperCase() !== CODE) return send(ws, { t: 'badcode' });
@@ -140,7 +144,7 @@ wss.on('connection', ws => {
       const pid = /^[a-z0-9]{6,24}$/.test(m.pid || '') ? m.pid : crypto.randomBytes(8).toString('hex');
       const prev = game.players.get(pid); if (prev && prev.ws && prev.ws !== ws) { try { prev.ws.close(); } catch (e) {} }
       const p = { pid, team, name: clean(m.name, 20), elf: clean(m.elf, 48), ws };
-      game.players.set(pid, p); ws.role = 'phone'; ws.pid = pid; try { const tm = game.teams.find(t => t.id === team); KEEP.setElf(pid, p.name, p.elf, tm ? tm.n : ''); } catch (e) {}
+      game.players.set(pid, p); ws.role = 'phone'; ws.pid = pid; ws.codeOk = true; try { const tm = game.teams.find(t => t.id === team); KEEP.setElf(pid, p.name, p.elf, tm ? tm.n : ''); } catch (e) {}
       send(ws, { t: 'joined', pid, code: CODE, host: !!game.host }); send(ws, { t: 'mode', mode: game.mode }); pushRoster(); sendMyFace(ws, p); return;
     }
     if (m.t === 'scan') { // a hunt tag opened straight from the phone camera (may not have joined)
