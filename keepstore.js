@@ -109,21 +109,22 @@ function page(res, editor, base){
 // sub = path parts after the page root; editor = true for the admin route.
 async function handle(req, res, sub, editor, base){
   const [a, b, c] = sub; const m = (b && items.find(x => x.id === b)) || null;
-  if (!a && req.method === 'GET') return page(res, editor, base);
-  if (a === 'elves.txt' && req.method === 'GET') { const t = elfText() || Buffer.from('No elf names yet.'); res.writeHead(200, { ...H, 'content-type': 'text/plain; charset=utf-8', 'content-disposition': 'attachment; filename="Elf-Agents-names.txt"', 'cache-control': 'no-store' }); return res.end(t); }
+  if (!a && req.method === 'GET') { if (!editor) track(req, res, 'visit'); return page(res, editor, base); }
+  if (a === 'elves.txt' && req.method === 'GET') { if (!editor) track(req, res, 'elf names'); const t = elfText() || Buffer.from('No elf names yet.'); res.writeHead(200, { ...H, 'content-type': 'text/plain; charset=utf-8', 'content-disposition': 'attachment; filename="Elf-Agents-names.txt"', 'cache-control': 'no-store' }); return res.end(t); }
   if (a === 'list' && req.method === 'GET') return json(res, 200, { items: ordered().map(pub), ...(editor ? { space: space(), used: used(), persistent: ROOT.persistent, disk: disk() } : {}) });
-  if (a === 'all.zip' && req.method === 'GET') return zipAll(res);
+  if (a === 'all.zip' && req.method === 'GET') { if (!editor) track(req, res, 'all.zip'); return zipAll(res); }
+  if (a === 'stats' && editor && req.method === 'GET') return statsPage(res);
   if ((a === 'f' || a === 't') && (req.method === 'GET' || req.method === 'HEAD')) {
     if (!m) return json(res, 404, { error: 'missing' });
     if (a === 't') return m.thumb ? serveFile(req, res, path.join(FILES, m.thumb), 'image/jpeg') : json(res, 404, { error: 'no thumb' });
-    const n = ordered().indexOf(m) + 1;
+    const n = ordered().indexOf(m) + 1; if (!editor && a === 'f' && u_dl(req) && req.method === 'GET' && !req.headers.range) track(req, res, /^(mp4|mov|webm|m4v)$/.test(m.ext) ? 'video saved' : 'photo saved');
     return serveFile(req, res, path.join(FILES, m.file), TYPES[m.ext] || 'application/octet-stream', u_dl(req) ? `Christmas-2026-${String(n).padStart(3, '0')}.${m.ext}` : '');
   }
   if (a === 'deco' && !b && req.method === 'PUT') { // anyone with the family link: a decorated copy of an album photo
     if ((+req.headers['content-length'] || 0) > 6 * 1048576) return json(res, 413, { error: 'too big' });
     if (items.filter(x => x.deco).length >= 300) return json(res, 507, { error: 'full' });
     let buf; try { buf = await readBuf(req, 6 * 1048576); } catch (e) { return json(res, 413, { error: 'too big' }); }
-    const it = addPhone(buf, '', 'Decorated'); if (!it) return json(res, 400, { error: 'not a photo' });
+    track(req, res, 'decorated'); const it = addPhone(buf, '', 'Decorated'); if (!it) return json(res, 400, { error: 'not a photo' });
     const m2 = items.find(x => x.id === it.id); if (m2) { m2.phone = false; m2.deco = true; m2.name = 'decorated.jpg'; m2.caption = 'Decorated 🎨'; save(); }
     return json(res, 200, { ok: true, item: pub(m2 || it) }); }
   if (!editor) return json(res, 404, { error: 'not found' });
@@ -169,6 +170,32 @@ function addPhone(buf, team, cap){
 }
 function clearPhone(){ const gone = items.filter(m => m.phone || m.deco); items = items.filter(m => !m.phone && !m.deco); save(); diskCache = null;
   for (const m of gone) for (const f of [m.file, m.thumb]) if (f) fs.rm(path.join(FILES, f), { force: true }, () => {}); return gone.length; }
+// ---------- private visit counter (family link only; shown to the editor at keep/stats) ----------
+// Each browser gets a random id cookie, so repeat visits from the same phone count as one person. Nothing else is stored:
+// no IP address, no name. Add ?from=<word> to a posted link to see which post people came from.
+const STATS = path.join(ROOT.dir, 'stats.json'); let stats = readJson(STATS, { ev: [] }), statT = null;
+const devOf = req => { const ua = String(req.headers['user-agent'] || ''); return /iPad/.test(ua) ? 'iPad' : /iPhone/.test(ua) ? 'iPhone' : /Android/.test(ua) ? 'Android phone' : /CrOS/.test(ua) ? 'Chromebook' : /Macintosh/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows PC' : 'Other'; };
+function visitor(req, res){ const m = String(req.headers.cookie || '').match(/(?:^|;\s*)kv=([0-9a-f]{10})(?:;|$)/); if (m) return m[1];
+  const v = crypto.randomBytes(5).toString('hex'); if (!res.headersSent) res.setHeader('set-cookie', `kv=${v}; Path=/keep/; Max-Age=31536000; SameSite=Lax; Secure; HttpOnly`); req.kvNew = true; return v; }
+function track(req, res, what){ try { if (req.method !== 'GET' && req.method !== 'PUT') return; const u = new URL(req.url, 'http://x');
+  if (/bot|crawl|spider|preview|facebookexternalhit|whatsapp|slack|discord|telegram/i.test(String(req.headers['user-agent'] || ''))) what = 'link preview: ' + what;
+  stats.ev.push({ t: Date.now(), v: visitor(req, res), d: devOf(req), w: what, s: String(u.searchParams.get('from') || '').replace(/[^\w -]/g, '').slice(0, 30) });
+  if (stats.ev.length > 20000) stats.ev = stats.ev.slice(-20000); clearTimeout(statT); statT = setTimeout(() => { try { writeJson(STATS, stats); } catch (e) {} }, 1500); } catch (e) {} }
+function statsPage(res){
+  const E = stats.ev.filter(e => !/^link preview/.test(e.w)), V = new Map(), esc = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const tz = { timeZone: 'America/Toronto', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }, when = t => new Date(t).toLocaleString('en-CA', tz);
+  for (const e of E) { const o = V.get(e.v) || { d: e.d, first: e.t, last: e.t, n: {}, s: new Set() }; o.last = e.t; o.n[e.w] = (o.n[e.w] || 0) + 1; if (e.s) o.s.add(e.s); V.set(e.v, o); }
+  const tot = w => E.filter(e => e.w === w).length, who = w => new Set(E.filter(e => e.w === w).map(e => e.v)).size;
+  const L = { visit: 'Visits', 'all.zip': 'Downloaded all photos (zip)', 'show.zip': 'Downloaded the whole show', 'photo saved': 'Saved a single photo', 'video saved': 'Saved a single video', decorated: 'Decorated a photo', 'elf names': 'Downloaded elf names' };
+  const rows = [...V.entries()].sort((a, b) => b[1].last - a[1].last).map(([id, o], i) => `<tr><td>Visitor ${V.size - i}<br><small>${esc(o.d)}</small></td><td>${when(o.first)}</td><td>${when(o.last)}</td><td>${Object.entries(o.n).map(([w, n]) => `${esc(L[w] || w)}: <b>${n}</b>`).join('<br>')}</td><td>${esc([...o.s].join(', '))}</td></tr>`).join('');
+  const src = {}; for (const e of E) if (e.w === 'visit') src[e.s || '(plain link)'] = (src[e.s || '(plain link)'] || 0) + 1;
+  const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Album visits</title><style>body{font:15px system-ui,sans-serif;margin:16px;background:#0b1033;color:#eef}h1{font-size:22px}table{border-collapse:collapse;width:100%;margin:10px 0 24px}td,th{border:1px solid #334;padding:7px;text-align:left;vertical-align:top}th{background:#1a2260}.k{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}.k div{background:#1a2260;border-radius:10px;padding:10px}.k b{display:block;font-size:26px;color:#ffcc4d}small{color:#99a}</style></head><body>
+<h1>📊 Who has looked at the family album</h1><p><small>Since tracking started ${E.length ? when(E[0].t) : '(no visits yet)'}. One “visitor” = one phone or computer browser. Names aren’t known unless you post a separate link per group (add ?from=word to the link).</small></p>
+<div class="k">${Object.keys(L).map(w => `<div>${L[w]}<b>${tot(w)}</b><small>${who(w)} visitor${who(w) === 1 ? '' : 's'}</small></div>`).join('')}<div>Different visitors<b>${V.size}</b></div></div>
+<h2>Which link they came from</h2><table><tr><th>Link</th><th>Visits</th></tr>${Object.entries(src).map(([k, n]) => `<tr><td>${esc(k)}</td><td>${n}</td></tr>`).join('') || '<tr><td colspan=2>No visits yet</td></tr>'}</table>
+<h2>Each visitor</h2><table><tr><th>Who</th><th>First visit</th><th>Last visit</th><th>What they did</th><th>Link</th></tr>${rows || '<tr><td colspan=5>No visits yet</td></tr>'}</table></body></html>`;
+  res.writeHead(200, { ...H, 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); res.end(html); }
+
 const u_dl = req => /[?&]dl=1(?:&|$)/.test(req.url);
 function readBuf(req, cap){ return new Promise((ok, no) => { const B = []; let n = 0; req.on('data', d => { n += d.length; if (n > cap) { no(new Error('too big')); req.destroy(); } else B.push(d); }); req.on('end', () => ok(Buffer.concat(B))); req.on('error', no); }); }
 function readBody(req, cap){ return new Promise((ok, no) => { let s = ''; req.setEncoding('utf8'); req.on('data', d => { s += d; if (s.length > cap) { no(new Error('too big')); req.destroy(); } }); req.on('end', () => ok(s)); req.on('error', no); }); }
@@ -177,4 +204,4 @@ function readBody(req, cap){ return new Promise((ok, no) => { let s = ''; req.se
 const files = () => ordered().map(m => ({ id: m.id, abs: path.join(FILES, m.file), ext: m.ext, kind: m.kind, caption: m.caption || '', name: m.name || '', taken: m.taken, added: m.added }));
 const backupMeta = () => ({ info: info(), items: ordered().map(pub) });
 
-module.exports = { setElf, elfText, addPhone, clearPhone, handle, ROOT, disk, count: () => ordered().length, files, backupMeta };
+module.exports = { track, setElf, elfText, addPhone, clearPhone, handle, ROOT, disk, count: () => ordered().length, files, backupMeta };

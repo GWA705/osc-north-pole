@@ -81,7 +81,7 @@ const server = http.createServer((req, res) => {
     return DROP.handlePublic(req, res, keepSub(dp[2].split('/').slice(1))).catch(e => keepErr(res, e)); }
   const kp = u.pathname.match(/^\/keep\/([0-9a-f]{8})(\/.*)?$/);
   if (kp && kp[1] === KEEP_TOKEN) { if (!kp[2]) { res.writeHead(301, { location: `/keep/${KEEP_TOKEN}/` }); return res.end(); }
-    if (kp[2] === '/show.zip' && (req.method === 'GET' || req.method === 'HEAD')) return BACKUP.family(req, res);
+    if (kp[2] === '/show.zip' && (req.method === 'GET' || req.method === 'HEAD')) { if (req.method === 'GET' && !req.headers.range) KEEP.track(req, res, 'show.zip'); return BACKUP.family(req, res); }
     return KEEP.handle(req, res, keepSub(kp[2].split('/').slice(1)), false).catch(e => keepErr(res, e)); }
   const ar = u.pathname.match(/^\/admin\/([0-9a-f]{16})(?:\/|$)/);
   if (ar && ar[1] === ADMIN_TOKEN) { const sub = u.pathname.split('/').slice(3); if (sub[0] === 'photos') { if (sub.length === 1) { res.writeHead(301, { location: `/admin/${ADMIN_TOKEN}/photos/` }); return res.end(); } return PHOTOS.handle(req, res, keepSub(sub.slice(1)), `/admin/${ADMIN_TOKEN}/`).catch(e => keepErr(res, e)); } if (sub[0] === 'backup.zip' && (req.method === 'GET' || req.method === 'HEAD')) return BACKUP.handle(req, res, u); if (sub[0] === 'drop') return DROP.handleAdmin(req, res, keepSub(sub.slice(1))).catch(e => keepErr(res, e)); if (sub[0] === 'remote') { if (sub.length === 1) { res.writeHead(301, { location: `/admin/${ADMIN_TOKEN}/remote/` }); return res.end(); }
